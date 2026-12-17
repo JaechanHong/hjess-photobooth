@@ -400,6 +400,23 @@ body.event #decoSide>.frameSec{display:none!important}
 .zoomov i{position:absolute;top:calc(var(--u)*16);right:calc(var(--u)*20);color:#fff;font-style:normal;font-weight:800;font-size:calc(var(--u)*20);background:rgba(255,255,255,.18);border-radius:999px;padding:calc(var(--u)*6) calc(var(--u)*16)}
 @media (max-width:700px),(max-height:640px){#decoHead{display:none}}
 @media (max-width:700px){#s-deco .two{grid-template-rows:minmax(0,52vh) minmax(0,1fr)}#s-deco .mock{padding:calc(var(--u)*8)}}
+
+/* ===== v29 갤럭시(삼성 인터넷) 실기기 영상 피드백 ===== */
+@media (max-width:700px){
+#s-deco .two{grid-template-rows:minmax(0,.95fr) minmax(0,1.05fr)!important;gap:calc(var(--u)*10)}
+#s-deco{gap:calc(var(--u)*8)}
+#s-deco .filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*6)}
+#s-deco .flt{font-size:calc(var(--u)*17)!important;padding:calc(var(--u)*5)}
+#decoSide>.tabs button{padding:calc(var(--u)*9) 0;font-size:calc(var(--u)*19)}
+.title{font-size:calc(var(--u)*34)!important;line-height:1.2}
+.lead{font-size:calc(var(--u)*19)}
+.bar{gap:calc(var(--u)*8)}
+.bar .ghost{padding:calc(var(--u)*14) calc(var(--u)*12);font-size:calc(var(--u)*19)!important}
+.bar .big{white-space:nowrap;font-size:calc(var(--u)*26);padding:calc(var(--u)*16) calc(var(--u)*16)}
+.bar .big small{display:none}
+.screen{gap:calc(var(--u)*12)}
+}
+@media (max-height:640px){.steps{display:none}}
 </style>
 </head>
 <body>
