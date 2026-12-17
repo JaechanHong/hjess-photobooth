@@ -417,6 +417,19 @@ body.event #decoSide>.frameSec{display:none!important}
 .screen{gap:calc(var(--u)*12)}
 }
 @media (max-height:640px){.steps{display:none}}
+
+/* ===== v29b 촬영 글씨체·앨범 버튼 ===== */
+#ready,#shotno,#shotno small,#cancel,#pose small,#pose b,.fxt{font-family:"Noto Serif KR","Bodoni Moda",Georgia,serif!important;font-style:normal!important}
+#ready{font-weight:600!important;letter-spacing:.14em!important;font-size:min(9vw,9vh)!important;animation:none!important}
+#shotno{font-weight:600;letter-spacing:.06em!important}
+#shotno small{font-size:calc(var(--u)*15)!important;opacity:.8;font-weight:400}
+#cancel{font-weight:500}
+#pose small{font-family:"Bodoni Moda","Noto Serif KR",serif!important;font-style:italic!important;letter-spacing:.14em!important}
+.fxt{font-weight:700!important}
+#cnum{font-style:normal!important}
+@media (max-width:700px){#pose{top:calc(var(--u)*92)!important}
+#pickAlbum{white-space:nowrap}}
+#pickAlbum{font-family:"Noto Serif KR",serif}
 </style>
 </head>
 <body>
@@ -463,7 +476,7 @@ body.event #decoSide>.frameSec{display:none!important}
     <div style="margin-top:calc(var(--u)*22)"><div class="lab">몇 명이 찍나요? <span>인원에 맞는 포즈를 컷마다 알려드려요</span></div><div id="people" class="stk"></div></div></div>
     <div class="frameSec"><div class="lab">프레임 디자인</div><div id="themes" class="fcards"></div></div>
   </div>
-  <div class="bar"><button id="backStart" class="ghost">처음으로</button><button id="goShoot" class="big">촬영하러 가기 <small id="shootSub"></small></button></div>
+  <div class="bar"><button id="backStart" class="ghost">처음으로</button><button id="pickAlbum" class="ghost">앨범에서</button><input id="albumIn" type="file" accept="image/*" multiple hidden><button id="goShoot" class="big">촬영하러 가기 <small id="shootSub"></small></button></div>
 </section>
 
 <!-- 3. 촬영 -->
@@ -472,7 +485,7 @@ body.event #decoSide>.frameSec{display:none!important}
     <video id="video" playsinline muted autoplay></video>
     <div id="sguide" class="guide"></div>
     <div id="count"><div id="ring"><svg viewBox="0 0 108 108"><circle class="bg" cx="54" cy="54" r="48"/><circle class="fg" id="ringfg" cx="54" cy="54" r="48"/></svg><div id="cnum"></div></div></div>
-    <div id="ready">준비~!</div>
+    <div id="ready">준비하세요</div>
     <div id="pose" class="hide"><small id="poseNo"></small><b id="poseTxt"></b></div>
     <div id="flash"></div>
     <div id="hud"><div id="shotno"></div><button id="cancel">그만하기</button></div>
@@ -828,6 +841,7 @@ function drawMagFoot(x,L,t){
   x.fillStyle=t.fg;if(t.mag==='pulp')x.fillStyle='#141010';
   if(t.mag==='red'){x.fillStyle='#b3231c';x.fillRect(W/2-F*.3,fy+F*.6,F*.6,Math.max(2,W*.003));x.fillStyle=t.fg}
   x.globalAlpha=.8;ls(x,W*.002);x.font='italic 400 '+Math.round(F*.13)+'px '+SER;x.fillText(prettyDate(),W/2,fy+F*.78,inner*.9);x.globalAlpha=1;
+  if(!S.logoImg)drawEmblem(x,W/2,fy+F*.91,F*.085,t.mag==='pulp'?'#e6b431':t.fg,'#7a1218');
   ls(x,0);x.restore()}
 /* ===== 게임 연출 ===== */
 const REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1058,14 +1072,38 @@ function compose(L,theme,filter,picked,scale,noText){
   else{x.save();x.globalAlpha=.3;x.lineWidth=Math.max(1.5,L.w/800);x.beginPath();x.moveTo(L.pad,fy+L.foot*.1);x.lineTo(L.w-L.pad,fy+L.foot*.1);x.stroke();x.restore();}
   const title=(S.title||'').toUpperCase();
   ls(big*.22);
-  x.font='600 '+big+'px '+SERIF;
+  x.font='800 '+big+'px '+SERIF;
   if(S.logoImg){const lg=S.logoImg,ty=fy+L.foot*.44,lh=title?big*1.45:L.foot*.46,lw=lh*lg.width/lg.height,gap=title?big*.6:0,tw=title?x.measureText(title).width:0,st=(L.w-(lw+gap+tw))/2;x.drawImage(lg,st,ty-lh/2,lw,lh);if(title){x.textAlign='left';x.fillText(title,st+lw+gap,ty);x.textAlign='center'}}
   else x.fillText(title,L.w/2,fy+L.foot*(title?.42:.5),L.w-L.pad*2.4);
   x.globalAlpha=.75;ls(small*.04);
   x.font='italic 400 '+small+'px '+SERIF;
   x.fillText(prettyDate(),L.w/2,title?fy+L.foot*.74:fy+L.foot*.5+big*.9,L.w-L.pad*2.6);x.globalAlpha=1;
   ls(0);
+  if(!S.logoImg)drawEmblem(x,L.w/2,fy+L.foot*.91,L.foot*.085,theme.bandFg||theme.fg,'#7a1218');
   return c;
+}
+
+/* ===== v29 앨범 사진 불러오기 ===== */
+function shrinkShot(bm,max){const r=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*r);c.height=Math.round(bm.height*r);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c}
+$('pickAlbum').onclick=()=>$('albumIn').click();
+$('albumIn').onchange=async e=>{
+  const L=layoutOf(S.layout),total=TOTAL[L.n];
+  const files=[...e.target.files].slice(0,total);e.target.value='';
+  if(!files.length)return;
+  const out=[];
+  for(const f of files){try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'});out.push(shrinkShot(bm,1600));if(bm.close)bm.close()}catch(_){}}
+  if(out.length<L.n){alert('이 판은 사진이 '+L.n+'장 이상 필요해요. (불러온 사진: '+out.length+'장)');return}
+  S.running=false;S.shots=out;S.clips=[];S.liveP=null;S.picked=[];S.filter='orig';S.sticker='none';S.dateStr=fmtDate(new Date());
+  toPick();
+};
+/* ===== v29 프레임 로고(워드마크) ===== */
+function drawEmblem(x,cx,cy,r,col,acc){
+  x.save();x.strokeStyle=col;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';
+  x.lineWidth=Math.max(1.8,r*.037);x.lineCap='butt';
+  for(let q=0;q<4;q++){x.beginPath();x.arc(cx,cy,r,q*Math.PI/2+.16,(q+1)*Math.PI/2-.16);x.stroke()}
+  x.font='900 '+Math.round(r*1.16)+'px "Bodoni Moda","Noto Serif KR",Georgia,serif';x.fillText("L'",cx+r*.04,cy+r*.14);
+  x.fillStyle=acc||col;x.beginPath();x.arc(cx,cy-r,Math.max(2,r*.042),0,Math.PI*2);x.fill();
+  x.restore();
 }
 function showMock(boxId,canvas){const p=$(boxId);p.innerHTML='';p.appendChild(canvas)}
 
