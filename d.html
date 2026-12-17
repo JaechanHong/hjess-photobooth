@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>네컷사진 받기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;padding:20px 18px 48px;max-width:560px;margin:0 auto}
+h1{font-size:22px;font-weight:800;margin:6px 0 4px;letter-spacing:-.02em}.sub{color:#666;font-size:14px;margin:0 0 18px}
+.main{display:block;width:100%;max-height:62vh;object-fit:contain;background:#f5f5f5;border-radius:14px}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:17px;border:0;border-radius:14px;background:#111;color:#fff;font:700 17px inherit;font-family:inherit;text-decoration:none}
+button.sec,a.sec{background:#f2f2f2;color:#111}
+h2{font-size:16px;font-weight:800;margin:28px 0 10px}
+.cuts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.cuts button{margin:0;padding:0;background:#f5f5f5;border-radius:12px;overflow:hidden;position:relative}
+.cuts img{display:block;width:100%}.cuts span{position:absolute;right:8px;bottom:8px;background:#111;color:#fff;font-size:12px;padding:4px 10px;border-radius:99px}
+video{width:100%;border-radius:14px;background:#111}
+.wait{color:#666;font-size:14px;padding:14px;background:#f5f5f5;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:99px;font-size:14px;opacity:0;transition:.3s}.toast.on{opacity:1}
+p.note{font-size:13px;color:#777;line-height:1.6;margin-top:22px}
+</style></head><body>
+<h1>네컷사진이 도착했어요</h1><p class="sub" id="sub">버튼 한 번이면 사진 앱에 저장돼요</p>
+<img class="main" id="im" alt="네컷사진">
+<button id="saveMain">사진 앱에 저장</button>
+<div id="cutBox" hidden><h2>한 컷씩 저장</h2><div class="cuts" id="cuts"></div></div>
+<div id="vidBox" hidden><h2>움직이는 네컷</h2><div id="vidWrap"></div></div>
+<p class="note">저장 버튼이 안 되면 사진을 길게 눌러 &lsquo;사진 앱에 저장&rsquo;을 고르세요.<br>사진과 영상은 24시간 후 자동 삭제됩니다.</p>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search);
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
+const cache={};
+async function fileOf(url,name){if(cache[url])return cache[url];const r=await fetch(url);const b=await r.blob();return cache[url]=new File([b],name,{type:b.type})}
+async function save(url,name,btn){
+  const old=btn&&btn.textContent;if(btn)btn.textContent='준비 중…';
+  try{const f=await fileOf(url,name);
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('공유 시트에서 "이미지 저장"을 누르세요')}
+    else{location.href='/api/d?u='+encodeURIComponent(url);toast('다운로드를 시작했어요')}
+  }catch(e){if(e&&e.name!=='AbortError'){location.href='/api/d?u='+encodeURIComponent(url)}}
+  if(btn)btn.textContent=old}
+function prefetch(url,name){fileOf(url,name).catch(()=>{})}
+function setMain(url){$('im').src=url;prefetch(url,'4cut.jpg');$('saveMain').onclick=()=>save(url,'4cut.jpg',$('saveMain'))}
+const s=q.get('s'),u=q.get('u');
+if(u){setMain(u)}
+else if(s){
+  let tries=0,haveVid=false,haveCuts=false;
+  async function poll(){tries++;
+    try{const r=await fetch('/api/m?s='+encodeURIComponent(s));if(!r.ok)throw 0;const {files}=await r.json();
+      if(!files.length&&tries>3){document.body.innerHTML='<h1>사진을 찾을 수 없어요</h1><p class="sub">24시간이 지나 삭제되었을 수 있어요.</p>';return}
+      const ph=files.find(f=>f.name.startsWith('photo'));if(ph&&!$('im').src)setMain(ph.url);
+      const cuts=files.filter(f=>/^cut\d/.test(f.name)).sort((a,b)=>a.name<b.name?-1:1);
+      if(cuts.length&&!haveCuts){haveCuts=true;$('cutBox').hidden=false;cuts.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<img src="'+c.url+'" alt=""><span>'+(i+1)+'컷 저장</span>';b.onclick=()=>save(c.url,'cut'+(i+1)+'.jpg',b.querySelector('span'));$('cuts').appendChild(b)})}
+      const v=files.find(f=>f.name.startsWith('video'));
+      if(v&&!haveVid){haveVid=true;$('vidBox').hidden=false;const ext=v.name.split('.').pop();$('vidWrap').innerHTML='<video src="'+v.url+'" playsinline muted loop autoplay controls></video><button class="sec" id="saveVid">영상 저장</button>';prefetch(v.url,'4cut.'+ext);$('saveVid').onclick=()=>save(v.url,'4cut.'+ext,$('saveVid'))}
+      else if(!v&&tries<40){if(!$('vidWait')){$('vidBox').hidden=false;$('vidWrap').innerHTML='<div class="wait" id="vidWait">움직이는 네컷을 만드는 중이에요… 잠시 후 자동으로 나타나요</div>'}}
+      else if(!v&&tries>=40){$('vidBox').hidden=true}
+      if((!v||!ph)&&tries<40)setTimeout(poll,3000);
+    }catch(e){if(tries<40)setTimeout(poll,3000)}}
+  poll();
+}else document.body.innerHTML='<h1>잘못된 주소입니다</h1>';
+</script></body></html>
