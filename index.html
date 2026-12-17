@@ -382,6 +382,24 @@ input[type=range]{accent-color:var(--bur)}
 #s-start .hero #startBtn{background:var(--bur)!important;position:relative;z-index:3}
 #s-start .hero{margin-bottom:12vh}
 @media (orientation:landscape){.coverlines{top:44%!important}}
+
+/* ===== v28 꾸미기 탭 + 큰 미리보기 ===== */
+#decoSide>[data-tab]{display:none}
+#decoSide[data-t="f"]>[data-tab="f"],#decoSide[data-t="r"]>[data-tab="r"],#decoSide[data-t="m"]>[data-tab="m"],#decoSide[data-t="p"]>[data-tab="p"]{display:block}
+body.event #decoSide>.frameSec{display:none!important}
+#decoSide>.tabs{display:flex;gap:calc(var(--u)*8);position:sticky;top:0;z-index:3;background:var(--bg);padding:0 0 calc(var(--u)*8)}
+#decoSide>.tabs button{flex:1;padding:calc(var(--u)*12) 0;border-radius:999px;background:#fff;border:1px solid var(--glb);font-weight:800;font-size:calc(var(--u)*18);color:#444}
+#decoSide>.tabs button.on{background:#111;color:#fff;border-color:#111}
+.filters .fgl{grid-column:1/-1;font-weight:800;font-size:calc(var(--u)*16);color:var(--mute);margin-top:calc(var(--u)*8);letter-spacing:.04em}
+.filters .fgl:first-child{margin-top:0}
+.filters{grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*104),1fr))}
+#decoMock{position:relative;cursor:zoom-in}
+#decoMock::after{content:"탭하면 크게 보기";position:absolute;right:calc(var(--u)*12);bottom:calc(var(--u)*10);background:rgba(17,17,17,.78);color:#fff;border-radius:999px;padding:calc(var(--u)*6) calc(var(--u)*14);font-size:calc(var(--u)*15);font-weight:700;pointer-events:none}
+.zoomov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*14);cursor:zoom-out}
+.zoomov canvas{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.zoomov i{position:absolute;top:calc(var(--u)*16);right:calc(var(--u)*20);color:#fff;font-style:normal;font-weight:800;font-size:calc(var(--u)*20);background:rgba(255,255,255,.18);border-radius:999px;padding:calc(var(--u)*6) calc(var(--u)*16)}
+@media (max-width:700px),(max-height:640px){#decoHead{display:none}}
+@media (max-width:700px){#s-deco .two{grid-template-rows:minmax(0,52vh) minmax(0,1fr)}#s-deco .mock{padding:calc(var(--u)*8)}}
 </style>
 </head>
 <body>
@@ -459,17 +477,18 @@ input[type=range]{accent-color:var(--bur)}
 <!-- 5. 꾸미기 -->
 <section id="s-deco" class="screen">
   <div class="steps" data-step="4"></div>
-  <div><h2 class="title">꾸미기 타임! 필터 · 프레임</h2></div>
+  <div id="decoHead"><h2 class="title">꾸미기 타임! 필터 · 프레임</h2></div>
   <div class="two">
     <div class="mock" id="decoMock"></div>
-    <div class="side">
-      <div><div class="lab">필터</div><div id="filters" class="filters"></div></div>
-      <div><div class="lab">얼굴 보정 <span style="opacity:.6;font-weight:400">피부·톤 보정만 · 눈·턱 모양은 바꾸지 않아요</span></div><div id="retBox" class="ret"></div></div>
-      <div class="frameSec"><div class="lab">프레임 문구 <span>행사·기념일을 고르거나 직접 입력하세요</span></div><div id="phraseChips" class="stk"></div><input type="text" id="phraseInput" maxlength="28" placeholder="직접 입력 (영문 권장, 28자까지)" autocomplete="off"></div>
-      <div><div class="lab">필름 각인</div><div id="decoStickers" class="stk"></div></div>
-      <div class="frameSec"><div class="lab">이 사진에 어울리는 추천 프레임 3</div><div id="recBox" class="fcards"></div></div>
-      <div class="frameSec"><div class="lab">프레임 디자인 전체 30종</div><div id="decoThemes" class="fcards"></div></div>
-      <div id="decoLayoutsBox"><div class="lab">출력 규격</div><div id="decoLayouts" class="row"></div></div>
+    <div class="side" id="decoSide" data-t="f">
+      <div class="tabs" id="decoTabs"><button data-t="f" class="on">필터</button><button data-t="r">보정</button><button data-t="m">프레임</button><button data-t="p">문구</button></div>
+      <div data-tab="f"><div class="lab">필터</div><div id="filters" class="filters"></div></div>
+      <div data-tab="r"><div class="lab">얼굴 보정 <span style="opacity:.6;font-weight:400">피부·톤 보정만 · 눈·턱 모양은 바꾸지 않아요</span></div><div id="retBox" class="ret"></div></div>
+      <div class="frameSec" data-tab="p"><div class="lab">프레임 문구 <span>행사·기념일을 고르거나 직접 입력하세요</span></div><div id="phraseChips" class="stk"></div><input type="text" id="phraseInput" maxlength="28" placeholder="직접 입력 (영문 권장, 28자까지)" autocomplete="off"></div>
+      <div data-tab="p"><div class="lab">필름 각인</div><div id="decoStickers" class="stk"></div></div>
+      <div class="frameSec" data-tab="m"><div class="lab">이 사진에 어울리는 추천 프레임 3</div><div id="recBox" class="fcards"></div></div>
+      <div class="frameSec" data-tab="m"><div class="lab">프레임 디자인 전체 30종</div><div id="decoThemes" class="fcards"></div></div>
+      <div id="decoLayoutsBox" data-tab="m"><div class="lab">출력 규격</div><div id="decoLayouts" class="row"></div></div>
     </div>
   </div>
   <div class="bar"><button id="decoBack" class="ghost">컷 다시 선택</button><button id="decoNext" class="big">완성하기</button></div>
@@ -595,8 +614,11 @@ function drawDeco(x,L,f){
     x.fillStyle=g;x.fillRect(0,0,W,H);
   }
 }
-const FILTERS=[{id:'orig',name:'원본'},{id:'clear',name:'Clear'},{id:'golden',name:'골든아워'},{id:'film',name:'필름'},{id:'mono',name:'흑백'},
- {id:'portra',name:'포트라'},{id:'cine',name:'시네 틸'},{id:'fade',name:'페이드'},{id:'b_leica',name:'라이카 감성'},{id:'b_pola',name:'폴라로이드'}];
+const FILTERS=[
+ {g:'기본',id:'orig',name:'원본'},{g:'기본',id:'clear',name:'Clear'},{g:'기본',id:'golden',name:'골든아워'},{g:'기본',id:'fade',name:'페이드'},
+ {g:'필름',id:'film',name:'필름'},{g:'필름',id:'kgold',name:'코닥 골드 200'},{g:'필름',id:'portra',name:'코닥 포트라 400'},{g:'필름',id:'ektar',name:'코닥 엑타 100'},{g:'필름',id:'superia',name:'후지 슈페리아'},{g:'필름',id:'b_fuji',name:'후지 Pro 400H'},{g:'필름',id:'velvia',name:'후지 벨비아'},{g:'필름',id:'cine',name:'시네스틸 800T'},
+ {g:'흑백 필름',id:'mono',name:'흑백'},{g:'흑백 필름',id:'trix',name:'코닥 Tri-X 400'},{g:'흑백 필름',id:'hp5',name:'일포드 HP5'},
+ {g:'카메라 브랜드',id:'b_leica',name:'라이카'},{g:'카메라 브랜드',id:'b_contax',name:'콘탁스 T2'},{g:'카메라 브랜드',id:'ricoh',name:'리코 GR'},{g:'카메라 브랜드',id:'b_ae1',name:'캐논 AE-1'},{g:'카메라 브랜드',id:'b_fm2',name:'니콘 FM2'},{g:'카메라 브랜드',id:'b_mju',name:'올림푸스 mju'},{g:'카메라 브랜드',id:'b_pola',name:'폴라로이드'},{g:'카메라 브랜드',id:'gudak',name:'일회용 카메라'}];
 const clamp=v=>v<0?0:v>255?255:v;
 function applyFilterData(d,f){
   if(f==='orig')return;
@@ -628,6 +650,13 @@ function applyFilterData(d,f){
     else if(f==='b_pola'){r=r*.82+34;g=g*.84+30;b=b*.8+30;const y=.3*r+.59*g+.11*b;r=y+(r-y)*.9+4;b=y+(b-y)*.9-4}
     else if(f==='b_fuji'){const y=.3*r+.59*g+.11*b;const t=y/255;r=r*.97+6*t-4*(1-t);g=g*1.0+8*(1-t)+2;b=b*(.96+.06*(1-t))+8*(1-t);r=(r-128)*1.08+128;g=(g-128)*1.08+128;b=(b-128)*1.08+128}
     else if(f==='b_disp'){const y=.3*r+.59*g+.11*b;r=y+(r-y)*1.3;g=y+(g-y)*1.3;b=y+(b-y)*1.3;r=r*1.06+10;g=g*1.02+6;b=b*.9;r=(r-128)*1.15+128;g=(g-128)*1.15+128;b=(b-128)*1.15+128}
+    else if(f==='ektar'){const y=.3*r+.59*g+.11*b;r=y+(r-y)*1.3;g=y+(g-y)*1.3;b=y+(b-y)*1.3;r=r*1.03+4;b=b*.97;r=(r-128)*1.12+128;g=(g-128)*1.12+128;b=(b-128)*1.12+128}
+    else if(f==='superia'){const y=.3*r+.59*g+.11*b;r=y+(r-y)*1.12;g=y+(g-y)*1.12;b=y+(b-y)*1.12;r=r*.96;g=g*1.03+5;b=b*.96+4;r=(r-128)*1.1+128;g=(g-128)*1.1+128;b=(b-128)*1.1+128}
+    else if(f==='velvia'){const y=.3*r+.59*g+.11*b;r=y+(r-y)*1.55;g=y+(g-y)*1.55;b=y+(b-y)*1.55;r=(r-128)*1.2+128-4;g=(g-128)*1.2+128-2;b=(b-128)*1.2+128}
+    else if(f==='trix'){const y=.3*r+.59*g+.11*b;const v=(y-120)*1.32+118+6;r=g=b=v}
+    else if(f==='hp5'){const y=.3*r+.59*g+.11*b;const v=(y-128)*1.12+128+10;r=v+2;g=v;b=v-2}
+    else if(f==='ricoh'){const y=.3*r+.59*g+.11*b;const t=y/255;r=y+(r-y)*1.22;g=y+(g-y)*1.22;b=y+(b-y)*1.22;r=(r-124)*1.24+124;g=(g-124)*1.24+124;b=(b-124)*1.24+124;b+=7*(1-t);g+=2*(1-t);r-=3*(1-t)}
+    else if(f==='gudak'){const y=.3*r+.59*g+.11*b;r=y+(r-y)*1.08;g=y+(g-y)*1.08;b=y+(b-y)*1.08;r=r*.95+24;g=g*.92+17;b=b*.78+8;r=(r-128)*1.06+128;g=(g-128)*1.06+128;b=(b-128)*1.06+128}
     else if(f==='rose'){r=r*1.06+12;g=g*.96+2;b=b*1.0+10}
     d[i]=clamp(r);d[i+1]=clamp(g);d[i+2]=clamp(b);
   }
@@ -1041,6 +1070,9 @@ function renderPick(){
 }
 $('pickAuto').onclick=()=>{const L=layoutOf(S.layout);S.picked=Array.from({length:L.n},(_,i)=>i);renderPick()};
 $('pickRetry').onclick=()=>{S.shots=[];S.picked=[];renderLayout();show('s-layout')};
+
+document.querySelectorAll('#decoTabs button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;$('decoSide').dataset.t=t;document.querySelectorAll('#decoTabs button').forEach(x=>x.classList.toggle('on',x===b));$('decoSide').scrollTop=0});
+$('decoMock').onclick=()=>{if(!S.picked||!S.picked.length)return;const c=compose(layoutOf(S.outLayout),themeOf(S.theme),S.filter,S.picked,.8);const o=document.createElement('div');o.className='zoomov';o.appendChild(c);const x=document.createElement('i');x.textContent='닫기';o.appendChild(x);o.onclick=()=>o.remove();document.body.appendChild(o)};
 $('pickNext').onclick=()=>{S.outLayout=S.layout;S.filter='orig';renderDeco();show('s-deco')};
 
 /* ===== 추천 프레임 ===== */
@@ -1079,7 +1111,8 @@ function renderDeco(){
   showMock('decoMock',compose(L,themeOf(S.theme),S.filter,S.picked,.4));
   const fb=$('filters');fb.innerHTML='';
   const base=cloneSmall(S.shots[S.picked[0]],160);
-  FILTERS.forEach(f=>{
+  let lastG='';FILTERS.forEach(f=>{
+    if(f.g!==lastG){lastG=f.g;const h=document.createElement('div');h.className='fgl';h.textContent=f.g;fb.appendChild(h)}
     const b=document.createElement('button');b.className='flt'+(f.id===S.filter?' on':'');
     const t=document.createElement('canvas');t.width=base.width;t.height=base.height;const tx=t.getContext('2d');tx.drawImage(base,0,0);
     const im=tx.getImageData(0,0,t.width,t.height);applyFilterData(im.data,f.id);tx.putImageData(im,0,0);
