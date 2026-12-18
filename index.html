@@ -1639,7 +1639,8 @@ $('decoNext').onclick=()=>{renderDone();show('s-done')};
 /* ===== 6. 완료 ===== */
 function compose(L,theme,filter,picked,scale,noText){const c=compose0(L,theme,filter,picked,scale,noText);if(!noText)overlayExtras(c);return c}
 function finalCanvas(){return compose(layoutOf(S.outLayout),themeOf(S.theme),S.filter,S.picked,1)}
-function renderDone(){sfx('done');
+function bump(k){try{const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const st=store.get('stats',{});(st[day]=st[day]||{shots:0,qrOk:0,qrFail:0})[k]++;const ks=Object.keys(st).sort();while(ks.length>60)delete st[ks.shift()];store.set('stats',st)}catch(e){}}
+function renderDone(){sfx('done');bump('shots');
   const L=layoutOf(S.outLayout);
   showMock('doneMock',compose(L,themeOf(S.theme),S.filter,S.picked,.4));
   $('doneLead').textContent=L.name+' · '+L.desc+' · '+L.w+'×'+L.h+'px';
@@ -1686,7 +1687,7 @@ async function up(blob,type,kind,sid){
   if(window.__log)window.__log('upload',kind+' '+(last&&last.message||last));
   throw last}
 async function makeQR(){
-  const btn=$('qrBtn'),box=$('qrBox');if(btn.disabled)return;btn.disabled=true;btn.textContent='올리는 중…';box.innerHTML='<small>QR 만드는 중…</small>';box.classList.remove('hide');
+  const btn=$('qrBtn'),box=$('qrBox');if(btn.disabled)return;if(!navigator.onLine){note('인터넷에 연결되어 있지 않습니다. [이 기기에 저장]으로 사진을 저장해 주세요. 연결되면 QR을 만들 수 있습니다.');bump('qrFail');return}btn.disabled=true;btn.textContent='올리는 중…';box.innerHTML='<small>QR 만드는 중…</small>';box.classList.remove('hide');
   const tok=(S.qrTok=(S.qrTok||0)+1);
   try{
     const b=await shrinkJpeg(finalCanvas());
@@ -1694,7 +1695,7 @@ async function makeQR(){
     const link=location.origin+'/d.html?s='+encodeURIComponent(sid);
     box.innerHTML='';box.appendChild(drawQR(link));
     const sm=document.createElement('small');sm.id='qrNote';sm.textContent='휴대폰 카메라로 스캔하세요 · 한 번에 사진 앱 저장\n사진·영상은 24시간 후 자동 삭제됩니다';sm.style.whiteSpace='pre-line';box.appendChild(sm);
-    box.classList.remove('hide');btn.textContent='QR 다시 만들기';btn.disabled=false;
+    box.classList.remove('hide');btn.textContent='QR 다시 만들기';btn.disabled=false;bump('qrOk');
     (async()=>{try{
       for(let k=0;k<S.picked.length;k++){if(tok!==S.qrTok)return;const cb=await new Promise(r=>cutCanvas(S.picked[k]).toBlob(r,'image/jpeg',.9));await up(cb,'image/jpeg','cut'+k,sid)}
       try{const sb=await new Promise(r=>buildStory().toBlob(r,'image/jpeg',.85));if(tok!==S.qrTok)return;if(sb&&sb.size<4300000)await up(sb,'image/jpeg','story',sid)}catch(e){console.log('story',e)}
@@ -1702,7 +1703,7 @@ async function makeQR(){
       if(!S.liveP)S.liveP=makeLive();const vb=await S.liveP;if(tok!==S.qrTok)return;
       if(vb&&vb.size<4300000){await up(vb,vb.type||'video/mp4','video',sid);const n=$('qrNote');if(n)n.textContent='휴대폰 카메라로 스캔하세요 · 사진·컷·영상 모두 저장 가능\n사진·영상은 24시간 후 자동 삭제됩니다'}
     }catch(e){console.log('extra upload',e)}})();
-  }catch(e){note('QR 업로드에 실패했습니다 ('+(e.message||e)+'). 인터넷 연결을 확인하거나 [이 기기에 저장]을 이용해 주세요.');btn.textContent='QR 다시 시도';box.classList.add('hide');btn.disabled=false}
+  }catch(e){note('QR 업로드에 실패했습니다 ('+(e.message||e)+'). 인터넷 연결을 확인하거나 [이 기기에 저장]을 이용해 주세요.');bump('qrFail');btn.textContent='QR 다시 시도';box.classList.add('hide');btn.disabled=false}
 }
 $('qrBtn').onclick=makeQR;
 $('decoAgain').onclick=()=>{renderDeco();show('s-deco')};
@@ -1738,6 +1739,19 @@ if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','i
   document.addEventListener('contextmenu',e=>{if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName))e.preventDefault()});
   // 모델 사전 받기 (서비스워커가 저장)
   if(navigator.onLine)setTimeout(()=>{[MP_BASE+'/vision_bundle.mjs',SEG_MODEL,FACE_MODEL].forEach(u=>fetch(u,{mode:'cors'}).catch(()=>{}))},4000);
+}
+
+{ // v36 운영자 요약 + 오프라인 안내
+  const ops=$('opsBox');const r=document.createElement('div');r.style.marginTop='14px';
+  r.innerHTML='<div class="lab">운영 요약 (이 기기 기준)</div><div id="statBox" style="font-size:13px;line-height:1.7"></div><div class="row" style="margin-top:6px"><button id="statClr" class="chip">기록 지우기</button></div>';ops.appendChild(r);
+  const draw=()=>{const st=store.get('stats',{}),days=Object.keys(st).sort();const t=new Date(),k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+    const sum=a=>a.reduce((s,d)=>({shots:s.shots+st[d].shots,qrOk:s.qrOk+st[d].qrOk,qrFail:s.qrFail+st[d].qrFail}),{shots:0,qrOk:0,qrFail:0});
+    const td=st[k]||{shots:0,qrOk:0,qrFail:0},all=sum(days);
+    $('statBox').innerHTML='오늘 촬영 <b>'+td.shots+'</b>회 · QR 성공 '+td.qrOk+' · QR 실패 '+td.qrFail+'<br>누적('+days.length+'일) 촬영 <b>'+all.shots+'</b>회 · QR 성공 '+all.qrOk+' · QR 실패 '+all.qrFail};
+  draw();$('gear').addEventListener('click',()=>setTimeout(draw,50));
+  $('statClr').onclick=()=>{if(confirm('이 기기의 운영 기록을 지울까요?')){store.set('stats',{});draw()}};
+  const pv=$('qrPriv'),pv0=pv.textContent;const net=()=>{pv.textContent=navigator.onLine?pv0:'인터넷 연결 없음 · 사진은 [이 기기에 저장]으로 받아 주세요.'};
+  addEventListener('online',net);addEventListener('offline',net);net();
 }
 if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){startCamera()}else{camMessage('이 환경에서는 카메라를 쓸 수 없습니다. https 주소로 Safari에서 열어 주세요. [테스트 화면]으로 연습은 가능합니다.')}
 })();
