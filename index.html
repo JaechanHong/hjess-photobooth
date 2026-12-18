@@ -614,6 +614,13 @@ html,body{overflow:hidden!important;overscroll-behavior:none}
 @media (max-width:700px) and (orientation:portrait){#s-deco .mock{max-height:36vh!important}#s-deco .mock canvas{max-height:36vh!important;width:auto!important}}
 
 @media (max-width:700px) and (orientation:portrait){#s-deco .two{grid-template-rows:minmax(0,34vh) minmax(0,1fr)!important}}
+
+/* v48 미리보기 크게 */
+.lpWrap::after{content:"탭하면 크게 보기";position:absolute;right:6px;bottom:6px;line-height:1;background:rgba(17,17,17,.78);color:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;pointer-events:none}
+@media (max-width:700px) and (orientation:portrait){#s-layout .lpBox{height:40vh!important}}
+@media (min-width:700px) and (orientation:portrait){#s-layout .lpBox{height:36vh!important}}
+@media (orientation:landscape) and (max-height:560px){.lpWrap::after{display:none}}
+.zoomov .lpWrap::after{display:none}
 </style>
 </head>
 <body>
@@ -1752,6 +1759,17 @@ function renderPreFilters(snap){
   setStep(1);
 })();
 
+
+/* v48 미리보기 탭하면 크게 (라이브 포함) */
+(function(){const w=document.querySelector('#s-layout .lpWrap');if(!w)return;w.style.cursor='zoom-in';
+  w.addEventListener('click',()=>{const cv=w.querySelector('canvas');if(!cv||!cv.width)return;
+    const o=document.createElement('div');o.className='zoomov';
+    const box=document.createElement('div');box.className='lpWrap';box.style.cssText='height:84vh;max-width:94vw;aspect-ratio:'+cv.width+'/'+cv.height;
+    const c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;c2.getContext('2d').drawImage(cv,0,0);c2.style.cssText='width:100%;height:100%;box-shadow:none;max-height:none';box.appendChild(c2);
+    w.querySelectorAll('.lpv').forEach(v=>{const n=document.createElement('video');n.className=v.className;n.style.cssText=v.style.cssText;n.muted=true;n.playsInline=true;n.setAttribute('playsinline','');try{n.srcObject=v.srcObject;n.play().catch(()=>{})}catch(_){}box.appendChild(n)});
+    o.appendChild(box);const x=document.createElement('i');x.textContent='닫기';o.appendChild(x);o.onclick=()=>o.remove();document.body.appendChild(o)});
+})();
+
 /* ===== v34 시즌 프레임 ===== */
 THEMES.push(
  {id:'xmas',name:'크리스마스',bg:'#1f5a3a',fg:'#fbf3e4',r:0,cat:'시즌',plain:1,accent:'#d63a3a'},
@@ -2067,7 +2085,7 @@ applyEvent();loadLogo();renderOps();renderLayout();$('brandline').textContent=S.
 if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','italic 400 40px "Bodoni Moda"','400 40px "Abril Fatface"','700 40px Oswald','500 40px Oswald','600 40px Montserrat','500 40px "Playfair Display"','italic 400 40px "Playfair Display"','700 40px Caveat'].map(f=>document.fonts.load(f,'Aa'))).then(()=>{const on=document.querySelector('.screen.on');if(!on)return;if(on.id==='s-deco')renderDeco();else if(on.id==='s-layout')renderLayout()}).catch(()=>{})}
 
 /* ===== v45 자동 업데이트: 앱을 닫지 않아도 새 버전이 있으면 시작 화면에서 스스로 새로고침 ===== */
-window.__VER='v48';
+window.__VER='v49';
 (function(){
   let busy=0;
   async function chk(){
@@ -2095,7 +2113,7 @@ window.__VER='v48';
 }
 /* ===== v35 안정성: 오류기록 · 화면유지 · 카메라복구 · 오조작 방지 · 모델 사전받기 ===== */
 {
-  const VER='v48';let nlog=0;const seen={};
+  const VER='v49';let nlog=0;const seen={};
   window.__log=(k,m)=>{try{const key=k+m;if(seen[key]||nlog>=12)return;seen[key]=1;nlog++;
     const body=JSON.stringify({v:VER,k,m:String(m).slice(0,280),at:new Date().toISOString(),ua:navigator.userAgent,vp:innerWidth+'x'+innerHeight});
     if(navigator.sendBeacon)navigator.sendBeacon('/api/log',new Blob([body],{type:'application/json'}));else fetch('/api/log',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}};
