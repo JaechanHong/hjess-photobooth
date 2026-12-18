@@ -527,6 +527,23 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
 @media (min-width:700px) and (orientation:landscape){.fgrid{grid-template-columns:repeat(4,minmax(0,1fr))}#layouts.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #lstepNav .chip{font-size:calc(var(--u)*17);padding:calc(var(--u)*13) calc(var(--u)*24)}
 #lNext,#goShoot{font-size:calc(var(--u)*19)}
+
+/* v47 아이패드 */
+@media (min-width:700px){
+  .fgrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #layouts.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #themes .fcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (min-width:900px){
+  #s-layout .pickwrap{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)!important}
+  #s-layout #lsteps{display:block;grid-column:1;grid-row:1;order:1}
+  #s-layout .layPrev{grid-column:2;grid-row:1;order:2;position:sticky;top:0}
+  #s-layout #layouts.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #themes .fcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
