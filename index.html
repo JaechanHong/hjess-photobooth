@@ -572,6 +572,48 @@ html,body{overflow:hidden!important;overscroll-behavior:none}
 /* v47 촬영 썸네일 넘침 방지 + 꾸미기 탭 스크롤 */
 #thumbs canvas{flex:1 1 0;min-width:0;max-width:calc(var(--u)*128);height:auto!important;max-height:calc(var(--u)*72);object-fit:cover}
 @media (min-width:700px){#decoSide>.tabs{flex-wrap:wrap!important;overflow-x:visible!important}}
+
+/* v48 촬영 화면 큼직하게 */
+#ring{width:min(52vw,52vh)!important;height:min(52vw,52vh)!important}
+#ring circle{stroke-width:2.2!important}
+#cnum{font-size:min(34vw,34vh)!important}
+#ready{font-size:min(14vw,14vh)!important}
+#pose{padding:calc(var(--u)*20) calc(var(--u)*44)!important;max-width:92%!important}
+#pose small{font-size:max(calc(var(--u)*16),2.2vmin)!important;margin-bottom:calc(var(--u)*6)!important}
+#pose b{font-size:max(calc(var(--u)*46),5.4vmin)!important}
+#shotno{font-size:max(calc(var(--u)*26),3.2vmin)!important;padding:calc(var(--u)*16) calc(var(--u)*26)!important}
+#shotno small{font-size:max(calc(var(--u)*18),2.2vmin)!important}
+#cancel{font-size:max(calc(var(--u)*22),3vmin)!important;padding:calc(var(--u)*20) calc(var(--u)*34)!important;min-height:56px;font-weight:700!important;background:rgba(17,17,17,.78)!important}
+#hud{padding-left:calc(var(--u)*26)!important;padding-right:calc(var(--u)*26)!important}
+#thumbs{gap:calc(var(--u)*10)!important;padding-top:calc(var(--u)*34)!important}
+#thumbs canvas{max-width:none!important;max-height:max(calc(var(--u)*100),12vmin)!important;border-width:2px!important}
+@media (max-width:700px){#pose{top:calc(var(--u)*100)!important}}
+@media (orientation:landscape) and (max-height:560px){#pose{top:6px!important;padding:8px 26px!important}#pose b{font-size:max(26px,6vmin)!important}#ring{width:min(46vh,46vw)!important;height:min(46vh,46vw)!important}#cnum{font-size:min(30vh,30vw)!important}#thumbs canvas{max-height:56px!important}#thumbs{padding-top:14px!important}}
+
+/* v48 버튼 크게 */
+.bar button{min-height:60px;font-size:max(calc(var(--u)*19),17px)!important;padding-left:calc(var(--u)*26);padding-right:calc(var(--u)*26)}
+.bar .ghost{font-weight:700}
+#startBtn{min-height:64px;font-size:max(calc(var(--u)*22),19px)!important}
+#lstepNav .chip{min-height:48px}
+@media (orientation:landscape) and (max-height:560px){.bar button{min-height:46px!important;font-size:16px!important}}
+
+/* v48 꾸미기 필터·프레임 크게 */
+.filters{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:calc(var(--u)*12)!important}
+.filters .flt{padding:calc(var(--u)*8)!important;font-size:max(calc(var(--u)*17),14px)!important;font-weight:800;border-radius:calc(var(--u)*14)}
+.filters .flt canvas{aspect-ratio:3/4!important;margin-bottom:calc(var(--u)*8)!important}
+.filters .fgl{font-size:max(calc(var(--u)*20),16px)!important;margin-top:calc(var(--u)*14)}
+#decoSide .fcards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:calc(var(--u)*12)!important}
+#decoSide .fcard{padding:calc(var(--u)*12) calc(var(--u)*8)!important;font-size:max(calc(var(--u)*17),14px)!important;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*8)}
+#decoSide .fcard canvas{max-height:calc(var(--u)*130);width:auto;max-width:80%}
+#decoSide .lab{font-size:max(calc(var(--u)*19),15px);font-weight:800}
+@media (min-width:700px){.filters{grid-template-columns:repeat(4,minmax(0,1fr))!important}#decoSide .fcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media (orientation:landscape) and (max-height:560px){.filters{grid-template-columns:repeat(4,minmax(0,1fr))!important}#decoSide .fcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}#decoSide .fcard canvas{max-height:70px}}
+
+#decoThemes.fgroups{display:block!important}
+#decoThemes .fgroups,#decoThemes>div{margin-bottom:calc(var(--u)*10)}
+@media (max-width:700px) and (orientation:portrait){#s-deco .mock{max-height:36vh!important}#s-deco .mock canvas{max-height:36vh!important;width:auto!important}}
+
+@media (max-width:700px) and (orientation:portrait){#s-deco .two{grid-template-rows:minmax(0,34vh) minmax(0,1fr)!important}}
 </style>
 </head>
 <body>
@@ -2025,7 +2067,7 @@ applyEvent();loadLogo();renderOps();renderLayout();$('brandline').textContent=S.
 if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','italic 400 40px "Bodoni Moda"','400 40px "Abril Fatface"','700 40px Oswald','500 40px Oswald','600 40px Montserrat','500 40px "Playfair Display"','italic 400 40px "Playfair Display"','700 40px Caveat'].map(f=>document.fonts.load(f,'Aa'))).then(()=>{const on=document.querySelector('.screen.on');if(!on)return;if(on.id==='s-deco')renderDeco();else if(on.id==='s-layout')renderLayout()}).catch(()=>{})}
 
 /* ===== v45 자동 업데이트: 앱을 닫지 않아도 새 버전이 있으면 시작 화면에서 스스로 새로고침 ===== */
-window.__VER='v47';
+window.__VER='v48';
 (function(){
   let busy=0;
   async function chk(){
@@ -2053,7 +2095,7 @@ window.__VER='v47';
 }
 /* ===== v35 안정성: 오류기록 · 화면유지 · 카메라복구 · 오조작 방지 · 모델 사전받기 ===== */
 {
-  const VER='v47';let nlog=0;const seen={};
+  const VER='v48';let nlog=0;const seen={};
   window.__log=(k,m)=>{try{const key=k+m;if(seen[key]||nlog>=12)return;seen[key]=1;nlog++;
     const body=JSON.stringify({v:VER,k,m:String(m).slice(0,280),at:new Date().toISOString(),ua:navigator.userAgent,vp:innerWidth+'x'+innerHeight});
     if(navigator.sendBeacon)navigator.sendBeacon('/api/log',new Blob([body],{type:'application/json'}));else fetch('/api/log',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}};
