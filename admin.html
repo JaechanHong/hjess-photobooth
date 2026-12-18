@@ -1,0 +1,6 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>키 발급</title>
+<style>body{font:16px system-ui;margin:0;padding:20px;max-width:440px;background:#f8f6f2;color:#111}input,select,button{width:100%;padding:12px;margin:6px 0;font-size:16px;box-sizing:border-box;border:1px solid #111;background:#fff}button{background:#111;color:#fff}#o{word-break:break-all;background:#fff;border:1px dashed #111;padding:10px;margin-top:10px;display:none}</style></head><body>
+<h2>L'INSTANT 라이선스 키 발급</h2>
+<input id=t type=password placeholder="관리자 토큰"><input id=n placeholder="고객/행사 이름"><select id=p><option value=sub>월 구독</option><option value=once>1회 구매(무기한)</option><option value=event>이벤트 패스</option></select><input id=d type=number placeholder="유효 일수 (구독 31, 이벤트 3 기본)">
+<button id=b>발급</button><div id=o></div>
+<script>b.onclick=async()=>{const r=await fetch('/api/issue',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+t.value},body:JSON.stringify({plan:p.value,name:n.value,days:d.value})});const j=await r.json();o.style.display='block';o.textContent=r.ok?j.key:'오류: '+(j.error||r.status)}</script></body></html>
