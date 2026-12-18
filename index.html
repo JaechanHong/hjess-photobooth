@@ -479,6 +479,26 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
 .camBadge.ok{color:#1d7a46}.camBadge.ok i{background:#1fa05a}
 .camBadge.wait i{background:#e0a100;animation:cbp 1.2s ease-in-out infinite}
 @keyframes cbp{50%{opacity:.25}}
+
+/* ===== v46 단계 선택 + 라이브 미리보기 ===== */
+#s-layout .lsx{display:none}
+#s-layout[data-ls="1"] .ls1,#s-layout[data-ls="2"] .ls2,#s-layout[data-ls="3"] .ls3,#s-layout[data-ls="4"] .ls4{display:block}
+#s-layout[data-ls="3"] .lcol,#s-layout[data-ls="4"] .lcol{display:none}
+#lsteps{display:contents}
+#lstepNav{display:flex;gap:calc(var(--u)*8);overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+#lstepNav::-webkit-scrollbar{display:none}
+#lstepNav .chip{white-space:nowrap;flex:0 0 auto}
+#lstepNav .chip b{font-family:var(--mono)}
+.lpWrap{position:relative;display:inline-block;line-height:0}
+.lpWrap canvas{display:block}
+.lpv{position:absolute;object-fit:cover;background:#000;pointer-events:none}
+#goShoot,#lNext{flex:1}
+@media (max-width:700px),(orientation:portrait){
+  #s-layout .pickwrap{overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--u)*8)}
+  #lsteps{display:block;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--u)*24)}
+  #s-layout .layPrev{position:static;flex:0 0 auto}
+  #s-layout .lpBox{height:30vh}
+}
 </style>
 </head>
 <body>
@@ -1010,7 +1030,7 @@ pv.addEventListener('loadedmetadata',updateGuides);video.addEventListener('loade
 /* ===== 카메라 ===== */
 function camMessage(html,cls){$('camMsg').innerHTML=html?'<div class="'+(cls||'msg')+'">'+html+'</div>':''}
 function attach(stream){
-  video.srcObject=stream;pv.srcObject=stream;
+  video.srcObject=stream;pv.srcObject=stream;try{document.querySelectorAll('.lpv').forEach(e=>{e.srcObject=stream;e.play().catch(()=>{})})}catch(_){}
   $('pvNone').classList.toggle('hide',!!stream);
   if(stream){video.play().catch(()=>{});pv.play().catch(()=>{})}else{$('pvGuide').classList.add('hide')}
 }
@@ -1111,6 +1131,7 @@ function sampleShots(){
   return _sampleShots;
 }
 let _lpRaf=0;
+function fitLay(){const cv=$('layPrevC');if(!cv||!cv.width)return;const box=cv.parentNode&&cv.parentNode.parentNode;if(!box)return;const bw=box.clientWidth,bh=box.clientHeight;if(!bw||!bh)return;const k=Math.min(bw/cv.width,bh/cv.height);cv.style.maxWidth='none';cv.style.maxHeight='none';cv.style.width=Math.floor(cv.width*k)+'px';cv.style.height=Math.floor(cv.height*k)+'px'}
 function renderLayPrev(){
   cancelAnimationFrame(_lpRaf);_lpRaf=requestAnimationFrame(()=>{
     const cv=$('layPrevC');if(!cv)return;
@@ -1120,8 +1141,15 @@ function renderLayPrev(){
     let c;try{c=compose0(L,t,'orig',Array.from({length:L.n},(_,i)=>i),Math.min(.5,520/Math.max(L.w,L.h)),false)}finally{S.shots=sv.shots;S.bgOut=sv.bg;S.warpOut=sv.wp;S.ret=sv.ret}
     cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);
     const nm=$('layPrevNm');if(nm)nm.textContent='· '+L.name+' · '+t.name;
+    const wrap=cv.parentNode;if(wrap){wrap.querySelectorAll('.lpv').forEach(e=>{e.srcObject=null;e.remove()});
+      if(S.stream){let LL=L;if(t.mag)LL=Object.assign({},L,{top:magTop(L,t)});
+        cellsOf(LL).forEach(p=>{const v=document.createElement('video');v.className='lpv'+(S.mirror?' mirror':'');v.muted=true;v.setAttribute('playsinline','');v.autoplay=true;v.srcObject=S.stream;
+          v.style.left=(p.x/L.w*100)+'%';v.style.top=(p.y/L.h*100)+'%';v.style.width=(p.w/L.w*100)+'%';v.style.height=(p.h/L.h*100)+'%';v.style.borderRadius=((t.r||0)/p.w*100)+'% / '+((t.r||0)/p.h*100)+'%';
+          wrap.appendChild(v);v.play().catch(()=>{})});applyPreFilter()}}
+    fitLay();
   });
 }
+addEventListener('resize',()=>setTimeout(fitLay,120));
 function renderLayout(){
   renderPeople();
   const lw=$('layouts');lw.innerHTML='';
@@ -1565,7 +1593,7 @@ function ensureSvgFilters(){
     h+='<filter id="pf_'+id+'" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="'+(f.mono?0:(f.sat||1))+'"/><feComponentTransfer><feFuncR type="table" tableValues="'+tv(0)+'"/><feFuncG type="table" tableValues="'+tv(1)+'"/><feFuncB type="table" tableValues="'+tv(2)+'"/></feComponentTransfer></filter>'});
   s.innerHTML=h+'</defs>';document.body.appendChild(s);
 }
-function applyPreFilter(){const v=$('video');if(!v)return;const id=S.preFilter||'orig';ensureSvgFilters();v.style.filter=(id==='orig'||!FS[id])?'':'url(#pf_'+id+')'}
+function applyPreFilter(){const v=$('video');const id=S.preFilter||'orig';ensureSvgFilters();const f=(id==='orig'||!FS[id])?'':'url(#pf_'+id+')';if(v)v.style.filter=f;document.querySelectorAll('.lpv').forEach(e=>e.style.filter=f)}
 function renderPreFilters(){
   const box=$('preFilters');if(!box)return;box.innerHTML='';
   PRE_FILTERS.forEach(id=>{const f=FILTERS.find(x=>x.id===id);if(!f)return;const b=document.createElement('button');b.className='chip'+((S.preFilter||'orig')===id?' on':'');b.textContent=id==='orig'?'원본':f.name;
@@ -1574,6 +1602,33 @@ function renderPreFilters(){
 (function(){
   const lay=document.querySelector('#s-layout .pickwrap');if(lay){const d=document.createElement('div');d.className='frameSec';d.innerHTML='<div class="lab">촬영 필터 <span>고르면 카메라 화면에 바로 보여요 · 꾸밀 때 바꿀 수 있어요</span></div><div id="preFilters" class="stk" style="flex-wrap:wrap"></div>';lay.appendChild(d)}
   renderPreFilters();
+})();
+
+/* ===== v46 촬영 전 단계별 선택(레이아웃 → 인원 → 프레임 → 필터) + 실시간 카메라 미리보기 ===== */
+(function(){
+  const sc=$('s-layout');if(!sc)return;const pw=sc.querySelector('.pickwrap'),lp=$('layPrev'),cv=$('layPrevC'),lcol=pw&&pw.querySelector('.lcol'),fs=pw?pw.querySelectorAll('.frameSec'):[];
+  if(!pw||!lp||!cv||!lcol||fs.length<2)return;
+  const lb=cv.parentNode;const wrap=document.createElement('div');wrap.className='lpWrap';lb.insertBefore(wrap,cv);wrap.appendChild(cv);
+  const st=document.createElement('div');st.id='lsteps';pw.appendChild(st);st.appendChild(lcol);st.appendChild(fs[0]);st.appendChild(fs[1]);
+  [[lcol.children[0],1],[lcol.children[1],2],[fs[0],3],[fs[1],4]].forEach(([e,n])=>{if(e)e.classList.add('lsx','ls'+n)});
+  const NAMES=['레이아웃','인원','프레임','필터'];
+  const nav=document.createElement('div');nav.id='lstepNav';
+  NAMES.forEach((n,i)=>{const b=document.createElement('button');b.className='chip';b.dataset.n=i+1;b.textContent=n;b.onclick=()=>setStep(i+1);nav.appendChild(b)});
+  sc.insertBefore(nav,pw);
+  const bar=sc.querySelector('.bar'),go=$('goShoot');
+  const pv=document.createElement('button');pv.id='lPrev';pv.className='ghost';pv.textContent='이전';
+  const nx=document.createElement('button');nx.id='lNext';nx.className='big';nx.textContent='다음';
+  bar.insertBefore(pv,go);bar.insertBefore(nx,go);
+  function setStep(n){n=Math.max(1,Math.min(4,n));sc.dataset.ls=n;
+    nav.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+    $('backStart').style.display=n===1?'':'none';$('pickAlbum').style.display=n===1?'':'none';
+    pv.style.display=n>1?'':'none';nx.style.display=n<4?'':'none';go.style.display=n===4?'':'none';
+    if(n<4)nx.textContent='다음: '+NAMES[n];
+    try{sfx('tick')}catch(_){}
+    pw.scrollTop=0;st.scrollTop=0;setTimeout(fitLay,60);renderLayPrev()}
+  pv.onclick=()=>setStep(+sc.dataset.ls-1);nx.onclick=()=>setStep(+sc.dataset.ls+1);
+  new MutationObserver(()=>{if(sc.classList.contains('on')&&sc.dataset.lsOn!=='1'){sc.dataset.lsOn='1';setStep(1)}else if(!sc.classList.contains('on'))sc.dataset.lsOn=''}).observe(sc,{attributes:true,attributeFilter:['class']});
+  setStep(1);
 })();
 
 /* ===== v34 시즌 프레임 ===== */
@@ -1891,7 +1946,7 @@ applyEvent();loadLogo();renderOps();renderLayout();$('brandline').textContent=S.
 if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','italic 400 40px "Bodoni Moda"','400 40px "Abril Fatface"','700 40px Oswald','500 40px Oswald','600 40px Montserrat','500 40px "Playfair Display"','italic 400 40px "Playfair Display"','700 40px Caveat'].map(f=>document.fonts.load(f,'Aa'))).then(()=>{const on=document.querySelector('.screen.on');if(!on)return;if(on.id==='s-deco')renderDeco();else if(on.id==='s-layout')renderLayout()}).catch(()=>{})}
 
 /* ===== v45 자동 업데이트: 앱을 닫지 않아도 새 버전이 있으면 시작 화면에서 스스로 새로고침 ===== */
-window.__VER='v45';
+window.__VER='v46';
 (function(){
   let busy=0;
   async function chk(){
@@ -1919,7 +1974,7 @@ window.__VER='v45';
 }
 /* ===== v35 안정성: 오류기록 · 화면유지 · 카메라복구 · 오조작 방지 · 모델 사전받기 ===== */
 {
-  const VER='v45';let nlog=0;const seen={};
+  const VER='v46';let nlog=0;const seen={};
   window.__log=(k,m)=>{try{const key=k+m;if(seen[key]||nlog>=12)return;seen[key]=1;nlog++;
     const body=JSON.stringify({v:VER,k,m:String(m).slice(0,280),at:new Date().toISOString(),ua:navigator.userAgent,vp:innerWidth+'x'+innerHeight});
     if(navigator.sendBeacon)navigator.sendBeacon('/api/log',new Blob([body],{type:'application/json'}));else fetch('/api/log',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}};
