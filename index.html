@@ -544,6 +544,34 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
   #themes .fcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}
   .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* v47 가로 폰(낮은 화면) 압축 */
+@media (orientation:landscape) and (max-height:560px){
+  #s-layout .steps,#s-layout>div:nth-of-type(2){display:none}
+  #s-layout{gap:calc(var(--u)*6)!important;padding-top:8px!important;padding-bottom:8px!important;justify-content:flex-start!important}
+  #s-layout .pickwrap{max-height:calc(100vh - 100px)}
+  #lstepNav .chip{font-size:calc(var(--u)*14);padding:calc(var(--u)*8) calc(var(--u)*18)}
+  #s-layout .pickwrap{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)!important;gap:calc(var(--u)*20)}
+  #s-layout .lpBox{height:max(110px,calc(100vh - 175px))}
+  #s-layout .layPrev .lab{margin-bottom:2px}
+  #layouts.cards{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  #layouts .card{min-height:0;padding:calc(var(--u)*10) calc(var(--u)*6)}
+  #layouts .card canvas{max-height:calc(var(--u)*80)}
+  #layouts .card b{font-size:calc(var(--u)*15)}#layouts .card span{font-size:calc(var(--u)*11)}
+  #themes .fcards{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  #themes .fcard{min-height:0;padding:calc(var(--u)*10) calc(var(--u)*6)!important;font-size:calc(var(--u)*14)!important}
+  #themes .fcard canvas{max-height:calc(var(--u)*80)}
+  .pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.pcard{min-height:0;padding:calc(var(--u)*14) calc(var(--u)*6)}.pcard b{font-size:calc(var(--u)*17)}
+  .fgrid{grid-template-columns:repeat(5,minmax(0,1fr))}.ftile b{font-size:calc(var(--u)*12)}
+  #s-layout .bar button{padding-top:calc(var(--u)*10);padding-bottom:calc(var(--u)*10)}
+  #s-layout .lab{font-size:calc(var(--u)*15);margin-bottom:calc(var(--u)*6)}
+}
+html,body{overflow:hidden!important;overscroll-behavior:none}
+@media (max-height:560px){.verTag{bottom:1px!important;left:4px!important;font-size:9px!important;padding:2px 7px!important}}
+
+/* v47 촬영 썸네일 넘침 방지 + 꾸미기 탭 스크롤 */
+#thumbs canvas{flex:1 1 0;min-width:0;max-width:calc(var(--u)*128);height:auto!important;max-height:calc(var(--u)*72);object-fit:cover}
+@media (min-width:700px){#decoSide>.tabs{flex-wrap:wrap!important;overflow-x:visible!important}}
 </style>
 </head>
 <body>
@@ -1676,7 +1704,7 @@ function renderPreFilters(snap){
     pv.style.display=n>1?'':'none';nx.style.display=n<4?'':'none';go.style.display=n===4?'':'none';
     if(n<4)nx.textContent='다음: '+NAMES[n];
     try{sfx('tick')}catch(_){}
-    pw.scrollTop=0;st.scrollTop=0;setTimeout(fitLay,60);renderLayPrev();if(n===4)setTimeout(()=>renderPreFilters(true),150)}
+    pw.scrollTop=0;st.scrollTop=0;try{scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}catch(_){}setTimeout(fitLay,60);renderLayPrev();if(n===4)setTimeout(()=>renderPreFilters(true),150)}
   pv.onclick=()=>setStep(+sc.dataset.ls-1);nx.onclick=()=>setStep(+sc.dataset.ls+1);
   new MutationObserver(()=>{if(sc.classList.contains('on')&&sc.dataset.lsOn!=='1'){sc.dataset.lsOn='1';setStep(1)}else if(!sc.classList.contains('on'))sc.dataset.lsOn=''}).observe(sc,{attributes:true,attributeFilter:['class']});
   setStep(1);
@@ -2007,7 +2035,7 @@ window.__VER='v47';
     busy=0}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
   setInterval(chk,60000);setTimeout(chk,5000);
-  const tag=document.createElement('div');tag.textContent=window.__VER;tag.style.cssText='position:fixed;left:10px;bottom:10px;font:700 12px/1 monospace;background:#fff;color:#111;border:1px solid #111;border-radius:999px;padding:5px 10px;z-index:99;pointer-events:none';document.body.appendChild(tag);
+  const tag=document.createElement('div');tag.textContent=window.__VER;tag.className='verTag';tag.style.cssText='position:fixed;left:10px;bottom:10px;font:700 12px/1 monospace;background:#fff;color:#111;border:1px solid #111;border-radius:999px;padding:5px 10px;z-index:99;pointer-events:none';document.body.appendChild(tag);
 })();
 
 /* ===== v43 안정성 강화: AI 작업 시간제한 · 전체 화면 자동 초기화 · 오류 폭주 복구 ===== */
