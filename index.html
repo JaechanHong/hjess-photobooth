@@ -11,6 +11,7 @@
 <meta name="claude:search" content="네컷사진 부스 웹앱. 인생네컷 같은 무인 사진관 순서로 레이아웃과 프레임을 고르고, 카운트다운 속에 여러 컷을 연속 촬영한 뒤 마음에 드는 컷만 골라 필터를 입혀 저장합니다. 밝은 크림색 바탕에 주황 포인트의 큰 터치 버튼 키오스크 화면입니다.">
 <style>
 :root{--u:clamp(.72px,.122vmin,2.2px);--bg:#e3e7ea;--bg2:#eef1f3;--ink:#1b2229;--sub:#3b4752;--mute:#55616c;--line:#c3ccd3;--panel:#f1f4f6;--acc:#3d5a73;--acc2:#cfd8df;--gl:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.22));--glb:rgba(255,255,255,.8);--glsh:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -10px 18px rgba(255,255,255,.08),0 12px 30px rgba(27,34,41,.12);--serif:"Noto Serif KR","Nanum Myeongjo","Apple SD Gothic Neo",serif;--sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;--mono:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;--ease:cubic-bezier(.2,.7,.2,1)}
+html,body{touch-action:manipulation;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;background:radial-gradient(38vmax 38vmax at 18% 22%,#b7c6d3 0,transparent 70%),radial-gradient(42vmax 42vmax at 82% 78%,#d9d3e3 0,transparent 70%),radial-gradient(30vmax 30vmax at 62% 18%,#cfe0dc 0,transparent 70%);animation:drift 14s ease-in-out infinite alternate}
@@ -560,7 +561,7 @@ body.event #decoSide>.frameSec{display:none!important}
     <div class="side">
       <div id="doneMsg" class="note hide"></div>
       <div id="qrBox" class="hide"></div>
-      <button id="qrBtn" class="ghost">QR 다시 만들기</button>
+      <small id="qrPriv" style="display:block;margin-bottom:6px;opacity:.65;line-height:1.4">QR을 만들면 사진이 서버에 올라가며 24시간 후 자동 삭제됩니다.</small><button id="qrBtn" class="ghost">QR 다시 만들기</button>
       <div class="dgrid"><button id="saveBtn" class="ghost">기기에 저장</button><button id="shareBtn" class="ghost">공유하기</button><button id="capBtn" class="ghost">캡션 복사</button></div>
       <div class="dgrid" style="grid-template-columns:1fr"><button id="gifBtn" class="ghost">GIF 만들기 (움짤)</button><button id="storyBtn" class="ghost" style="margin-top:calc(var(--u)*10)">인스타 스토리용 저장 (9:16)</button></div>
       <button id="decoAgain" class="ghost">필터·프레임 다시 고르기</button>
@@ -1002,7 +1003,7 @@ async function startCamera(){
     await listCams();return false}
 }
 function startTest(){
-  stopStream();
+  stopStream();S.camOk=false;
   const c=document.createElement('canvas');c.width=1280;c.height=720;const x=c.getContext('2d');let t=0;
   testTimer=setInterval(()=>{t+=.03;
     const g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'hsl('+((t*40)%360)+',70%,60%)');g.addColorStop(1,'hsl('+((t*40+120)%360)+',70%,40%)');
@@ -1674,7 +1675,16 @@ function drawQR(text){
 setTimeout(()=>{const g=$('gifBtn');if(g)g.onclick=makeGif;const t=$('storyBtn');if(t)t.onclick=saveStory},0);
 function cutCanvas(i){const src=shotSrc(i);const w=Math.min(1280,src.width),h=Math.round(w*src.height/src.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);
   const hasRet=S.ret&&(S.ret.smooth||S.ret.bright||S.ret.sharp||S.ret.tone);if((S.filter&&S.filter!=='orig')||hasRet){const im=x.getImageData(0,0,w,h);if(S.filter&&S.filter!=='orig')applyFilterData(im.data,S.filter,w,h,S.fstr);if(hasRet)retouchData(im,w,h,S.ret);x.putImageData(im,0,0)}return c}
-async function up(blob,type,kind,sid){const r=await fetch('/api/upload?kind='+kind+(sid?'&sid='+encodeURIComponent(sid):''),{method:'POST',headers:{'content-type':type},body:blob});if(!r.ok)throw new Error(r.status);return r.json()}
+async function up(blob,type,kind,sid){
+  let last;
+  for(let a=0;a<3;a++){
+    try{const r=await fetch('/api/upload?kind='+kind+(sid?'&sid='+encodeURIComponent(sid):''),{method:'POST',headers:{'content-type':type},body:blob});
+      if(r.ok)return r.json();last=new Error(r.status);if(r.status>=400&&r.status<500&&r.status!==429)break}
+    catch(e){last=e}
+    await new Promise(r=>setTimeout(r,700*(a+1)))
+  }
+  if(window.__log)window.__log('upload',kind+' '+(last&&last.message||last));
+  throw last}
 async function makeQR(){
   const btn=$('qrBtn'),box=$('qrBox');if(btn.disabled)return;btn.disabled=true;btn.textContent='올리는 중…';box.innerHTML='<small>QR 만드는 중…</small>';box.classList.remove('hide');
   const tok=(S.qrTok=(S.qrTok||0)+1);
@@ -1703,6 +1713,32 @@ let againT=0;$('againBtn').onclick=()=>{const b=$('againBtn');if(againT){clearTi
 $('eyebrow').textContent='NO.'+fmtDate(new Date()).replace(/\./g,'')+'  —  PHOTO BOOTH';
 applyEvent();loadLogo();renderOps();renderLayout();$('brandline').textContent=S.title||'PHOTO BOOTH';setHero();addEventListener('resize',()=>setTimeout(fitHero,100));
 if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','italic 400 40px "Bodoni Moda"','400 40px "Abril Fatface"','700 40px Oswald','500 40px Oswald','600 40px Montserrat','500 40px "Playfair Display"','italic 400 40px "Playfair Display"','700 40px Caveat'].map(f=>document.fonts.load(f,'Aa'))).then(()=>{const on=document.querySelector('.screen.on');if(!on)return;if(on.id==='s-deco')renderDeco();else if(on.id==='s-layout')renderLayout()}).catch(()=>{})}
+
+/* ===== v35 안정성: 오류기록 · 화면유지 · 카메라복구 · 오조작 방지 · 모델 사전받기 ===== */
+{
+  const VER='v35';let nlog=0;const seen={};
+  window.__log=(k,m)=>{try{const key=k+m;if(seen[key]||nlog>=12)return;seen[key]=1;nlog++;
+    const body=JSON.stringify({v:VER,k,m:String(m).slice(0,280),at:new Date().toISOString(),ua:navigator.userAgent,vp:innerWidth+'x'+innerHeight});
+    if(navigator.sendBeacon)navigator.sendBeacon('/api/log',new Blob([body],{type:'application/json'}));else fetch('/api/log',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}};
+  addEventListener('error',e=>window.__log('error',(e.message||'')+' @'+(e.lineno||'')));
+  addEventListener('unhandledrejection',e=>window.__log('reject',e.reason&&(e.reason.message||e.reason.name)||String(e.reason)));
+  // 화면 꺼짐 방지
+  let wl=null;const getWl=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible'&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){wl=null}};
+  getWl();document.addEventListener('visibilitychange',getWl);document.addEventListener('pointerdown',getWl);
+  // 카메라 연결 끊김 복구
+  const _sc=startCamera;let busy=false;
+  startCamera=async function(){const ok=await _sc.apply(this,arguments);S.camOk=ok;if(!ok)window.__log('camera','open failed');return ok};
+  const recover=async()=>{if(busy||!S.camOk||S.testing)return;const t=S.stream&&S.stream.getVideoTracks()[0];
+    if(t&&t.readyState==='live')return;busy=true;
+    try{window.__log('camera','lost, reconnecting');camMessage('카메라 연결이 끊겨 다시 연결하는 중입니다…','note');await startCamera()}finally{busy=false}};
+  setInterval(recover,3000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(recover,500)});
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>setTimeout(recover,800));
+  // 오조작 방지
+  ['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('contextmenu',e=>{if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName))e.preventDefault()});
+  // 모델 사전 받기 (서비스워커가 저장)
+  if(navigator.onLine)setTimeout(()=>{[MP_BASE+'/vision_bundle.mjs',SEG_MODEL,FACE_MODEL].forEach(u=>fetch(u,{mode:'cors'}).catch(()=>{}))},4000);
+}
 if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){startCamera()}else{camMessage('이 환경에서는 카메라를 쓸 수 없습니다. https 주소로 Safari에서 열어 주세요. [테스트 화면]으로 연습은 가능합니다.')}
 })();
 
