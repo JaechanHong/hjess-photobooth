@@ -472,6 +472,12 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
   #s-layout .lpBox{height:calc(100vh - var(--u)*300)}
   #s-layout #layouts.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* v40 카메라 연결 상태 */
+.camBadge{display:flex;align-items:center;gap:calc(var(--u)*10);justify-content:center;margin-bottom:calc(var(--u)*6);font-size:calc(var(--u)*15);font-weight:600;color:#666}
+.camBadge i{width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:50%;background:#bbb;display:inline-block}
+.camBadge.ok{color:#1d7a46}.camBadge.ok i{background:#1fa05a}
+.camBadge.wait i{background:#e0a100;animation:cbp 1.2s ease-in-out infinite}
+@keyframes cbp{50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -491,6 +497,7 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
       <div class="sig">your moment</div>
       <p>찍고, 날짜와 프레임 번호까지 남기는 네컷.<br>마음에 드는 컷만 골라 저장하세요.</p>
       <div class="flow"><span>01 레이아웃</span><span>02 촬영</span><span>03 컷 선택</span><span>04 꾸미기</span><span>05 저장</span></div>
+      <div id="camBadge" class="camBadge"><i></i><span>카메라 확인 중…</span></div>
       <button id="startBtn" class="big">시작하기 <small id="startSub"></small></button>
     </div>
   </div>
@@ -1015,7 +1022,7 @@ async function startCamera(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     camMessage('이 환경에서는 카메라를 쓸 수 없습니다. <b>https 주소</b>로 Safari에서 열었는지 확인해 주세요. [테스트 화면]으로 연습은 가능합니다.');return false}
   try{
-    const hi=store.get('hq',true),dv=S.deviceId?{deviceId:{exact:S.deviceId}}:{};
+    const hi=store.get('qmode','auto')!=='safe',dv=S.deviceId?{deviceId:{exact:S.deviceId}}:{};
     const c={video:{width:{ideal:hi?3840:1920,min:1280},height:{ideal:hi?2160:1080,min:720},frameRate:{ideal:30},...dv},audio:false};
     try{S.stream=await navigator.mediaDevices.getUserMedia(c)}catch(e1){S.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},...dv},audio:false})}
     attach(S.stream);
@@ -1129,9 +1136,10 @@ $('goShoot').onclick=()=>startShoot();
 
 /* ===== 3. 촬영 ===== */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const GRAB_MAX=2560;
+const QCAP={safe:1920,auto:2560,max:3840};
+const grabMax=()=>QCAP[store.get('qmode','auto')]||2560;
 function grab(){
-  const vw=video.videoWidth||1280,vh=video.videoHeight||720,k=Math.min(1,GRAB_MAX/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);
+  const vw=video.videoWidth||1280,vh=video.videoHeight||720,k=Math.min(1,grabMax()/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
   x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
   if(S.mirror){x.translate(w,0);x.scale(-1,1)}
@@ -1805,6 +1813,53 @@ if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','i
   $('statClr').onclick=()=>{if(confirm('이 기기의 운영 기록을 지울까요?')){store.set('stats',{});draw()}};
   const pv=$('qrPriv'),pv0=pv.textContent;const net=()=>{pv.textContent=navigator.onLine?pv0:'인터넷 연결 없음 · 사진은 [이 기기에 저장]으로 받아 주세요.'};
   addEventListener('online',net);addEventListener('offline',net);net();
+}
+
+{ // v39 화질 모드 (1080p 안정 / 자동 / 4K 고화질)
+  const ops=$('opsBox');const r=document.createElement('div');r.style.marginTop='14px';
+  r.innerHTML='<div class="lab">화질 모드 (카메라 입력 해상도)</div><div class="row"><button class="chip" data-q="safe">안정 1080p</button><button class="chip" data-q="auto">자동</button><button class="chip" data-q="max">고화질 4K</button></div><div id="qInfo" style="font-size:13px;line-height:1.6;margin-top:6px;opacity:.75"></div>';ops.appendChild(r);
+  const info=()=>{const m=store.get('qmode','auto'),t=S.stream&&S.stream.getVideoTracks()[0],st=t&&t.getSettings?t.getSettings():{};
+    r.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',b.dataset.q===m));
+    const inW=st.width?st.width+'×'+st.height:'카메라 연결 전',cap=QCAP[m];
+    const save=st.width?Math.min(cap,Math.max(st.width,st.height)):cap;
+    $('qInfo').innerHTML='현재 입력 <b>'+inW+'</b> · 저장 최대 폭 <b>'+save+'px</b><br>'+(m==='safe'?'1080p로 요청, 메모리 절약(권장: 아이패드·행사용)':m==='max'?'4K 요청, 저장 3840px. 아이패드에서 느리거나 멈추면 안정으로 바꾸세요':'4K를 요청하고 저장은 2560px까지(기본)')};
+  r.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{store.set('qmode',b.dataset.q);info();if(S.camOk)await startCamera();info()});
+  info();$('gear').addEventListener('click',()=>setTimeout(info,80));
+}
+
+{ // v40 카메라 자동 연결: 외부 캡처 장치를 우선 선택, 나중에 꽂아도 자동으로 연결
+  const BAD=/front|back|facetime|built-?in|integrated|internal|truedepth|ultra.?wide|telephoto|desk ?view|전면|후면|내장|초광각|망원/i;
+  let busy=false,fails=0;const isMan=()=>store.get('camManual',false);
+  const curId=()=>{const t=S.stream&&S.stream.getVideoTracks()[0];try{return t&&t.getSettings&&t.getSettings().deviceId||''}catch(e){return ''}};
+  async function best(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');if(!ds.length)return {n:0,id:null};
+      const saved=store.get('device','');
+      if(isMan()&&saved&&ds.some(d=>d.deviceId===saved))return {n:ds.length,id:saved};
+      const ext=ds.filter(d=>d.label&&!BAD.test(d.label));
+      if(ext.length)return {n:ds.length,id:(ext.find(d=>d.deviceId===saved)||ext[0]).deviceId};
+      return {n:ds.length,id:(saved&&ds.some(d=>d.deviceId===saved))?saved:null}}catch(e){return {n:0,id:null}}}
+  function badge(){const b=$('camBadge');if(!b)return;const on=!!(S.stream&&S.camOk&&S.stream.getVideoTracks()[0]&&S.stream.getVideoTracks()[0].readyState==='live');
+    b.className='camBadge '+(on?'ok':'wait');const t=S.stream&&S.stream.getVideoTracks()[0];
+    b.querySelector('span').textContent=on?'카메라 연결됨 · '+((t&&t.label)||'카메라'):(S.testing?'테스트 화면 사용 중':'카메라 연결 대기 중 · 연결하면 자동으로 시작됩니다')}
+  async function auto(){if(busy||S.testing)return;const sc=document.querySelector('.screen.on');if(sc&&sc.id==='s-shoot')return;
+    busy=true;try{
+      const b=await best();
+      if(b.id&&b.id!==curId()){S.deviceId=b.id;store.set('device',b.id);await startCamera();
+        if(!S.camOk){S.deviceId='';store.set('device','');await startCamera()}}
+      else if(!S.stream||!S.camOk){await startCamera()}
+      fails=S.camOk?0:fails+1}
+    finally{busy=false;badge()}}
+  // 시작 후 라벨이 보이면 외부 장치로 한 번 더 맞춤
+  const _s2=startCamera;startCamera=async function(){const ok=await _s2.apply(this,arguments);badge();if(ok&&!busy)setTimeout(auto,300);return ok};
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{fails=0;setTimeout(auto,600)});
+  setInterval(()=>{badge();const sc=document.querySelector('.screen.on');if(sc&&sc.id==='s-start'&&!S.stream&&fails<5)auto()},4000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){fails=0;setTimeout(auto,500)}});
+  $('camSel').addEventListener('change',()=>store.set('camManual',true));
+  // 운영 설정: 자동 선택으로 되돌리기
+  const ops=$('opsBox');const r=document.createElement('div');r.style.marginTop='14px';
+  r.innerHTML='<div class="lab">카메라 선택 방식</div><div class="row"><button id="camAutoBtn" class="chip"></button></div><div style="font-size:13px;opacity:.7;margin-top:6px;line-height:1.5">자동: HDMI 캡처 장치 등 외부 카메라를 우선 연결하고, 나중에 꽂아도 바로 연결합니다.</div>';ops.appendChild(r);
+  const u=()=>{$('camAutoBtn').textContent=isMan()?'수동 선택 중 (눌러서 자동으로)':'자동 선택 켜짐';$('camAutoBtn').classList.toggle('on',!isMan())};
+  $('camAutoBtn').onclick=()=>{store.set('camManual',!isMan()?true:false);u();if(!isMan())auto()};u();
+  setTimeout(badge,500);window.__camAuto=auto;
 }
 if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){startCamera()}else{camMessage('이 환경에서는 카메라를 쓸 수 없습니다. https 주소로 Safari에서 열어 주세요. [테스트 화면]으로 연습은 가능합니다.')}
 })();
