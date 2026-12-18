@@ -436,6 +436,9 @@ body.event #decoSide>.frameSec{display:none!important}
 #decoSide[data-t="b"]>[data-tab="b"],#decoSide[data-t="d"]>[data-tab="d"]{display:block}
 #decoSide>.tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #decoSide>.tabs::-webkit-scrollbar{display:none}
+#decoSide>.tabs{flex:0 0 auto;min-height:max-content;overflow-y:hidden;padding-bottom:calc(var(--u)*10)!important}
+#decoSide>.tabs button{line-height:1.25;min-height:calc(var(--u)*46)}
+#fstrRow{grid-template-columns:calc(var(--u)*110) 1fr calc(var(--u)*64)!important}#fstrRow b{white-space:nowrap;font-weight:700}
 #decoSide>.tabs button{flex:0 0 auto;padding-left:calc(var(--u)*22)!important;padding-right:calc(var(--u)*22)!important;white-space:nowrap}
 .stkgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:calc(var(--u)*6)}
 .stkgrid button{aspect-ratio:1;border:1px solid var(--glb);background:#fff;border-radius:calc(var(--u)*10);font-size:calc(var(--u)*30);line-height:1;padding:0;display:grid;place-items:center}
@@ -559,7 +562,7 @@ body.event #decoSide>.frameSec{display:none!important}
       <div id="qrBox" class="hide"></div>
       <button id="qrBtn" class="ghost">QR 다시 만들기</button>
       <div class="dgrid"><button id="saveBtn" class="ghost">기기에 저장</button><button id="shareBtn" class="ghost">공유하기</button><button id="capBtn" class="ghost">캡션 복사</button></div>
-      <div class="dgrid" style="grid-template-columns:1fr"><button id="gifBtn" class="ghost">GIF 만들기 (움짤)</button></div>
+      <div class="dgrid" style="grid-template-columns:1fr"><button id="gifBtn" class="ghost">GIF 만들기 (움짤)</button><button id="storyBtn" class="ghost" style="margin-top:calc(var(--u)*10)">인스타 스토리용 저장 (9:16)</button></div>
       <button id="decoAgain" class="ghost">필터·프레임 다시 고르기</button>
       <button id="againBtn" class="ghost dang">처음으로</button>
     </div>
@@ -799,7 +802,6 @@ function retouchData(im,w,h,ret){
     d[i]=clamp(r);d[i+1]=clamp(g);d[i+2]=clamp(b);
   }
 }
-function shotSrc(i){return (S.bgOut&&S.bgOut[i])||S.shots[i]}
 function cellsOf(L){
   const cw=(L.w-2*L.pad-(L.cols-1)*L.gap)/L.cols,top=L.top||L.pad;
   const ch=(L.h-top-L.pad-L.foot-(L.rows-1)*L.gap)/L.rows;
@@ -1093,7 +1095,7 @@ async function countdown(n){
   const ring=$('ring'),fg=$('ringfg'),num=$('cnum');ring.classList.add('on');
   for(let i=n;i>0;i--){
     if(S.cancel){ring.classList.remove('on');return false}
-    num.textContent=i;num.classList.remove('pop');void num.offsetWidth;num.classList.add('pop');
+    sfx(i===1?'last':'tick');    num.textContent=i;num.classList.remove('pop');void num.offsetWidth;num.classList.add('pop');
     fg.classList.remove('run');void fg.getBoundingClientRect();fg.classList.add('run');
     await sleep(1000)}
   ring.classList.remove('on');fg.classList.remove('run');return !S.cancel;
@@ -1102,13 +1104,13 @@ async function startShoot(){
   if(S.running)return;
   const L=layoutOf(S.layout),total=TOTAL[L.n];
   resetShotState();S.ret=RET0();S.running=true;S.cancel=false;S.shots=[];S.clips=[];S.liveP=null;S.picked=[];S.filter='orig';S.sticker='none';S.dateStr=fmtDate(new Date());
-  video.classList.toggle('mirror',S.mirror);show('s-shoot');renderHud(0,total);
+  video.classList.toggle('mirror',S.mirror);applyPreFilter();show('s-shoot');renderHud(0,total);
   const rd=$('ready');rd.style.display='block';await sleep(1800);rd.style.display='none';
   for(let i=0;i<total;i++){
     renderHud(i,total);showPose(i,total);
     const cp=beginClip(Math.max(0,S.secs-2)*1000);
     if(!await countdown(S.secs)){cp.cancel();break}
-    const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+    sfx('shutter');const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
     S.shots[i]=grab();cp.stop().then(b=>{S.clips[i]=b});renderHud(i+1,total);{const r=$('stage').getBoundingClientRect();fxText('찰칵! '+SHOTMSG[i%SHOTMSG.length],r.left+r.width/2,r.top+r.height*.3)}
     await sleep(700);
   }
@@ -1208,7 +1210,7 @@ const STK_EMOJI=['❤️','✨','⭐','🎀','🌸','😎','🎉','🎈','💌',
 const STK_TEXT=['BEST','4 CUT','LOVE','cheese!','2026','♥ US'];
 const PEN_COLORS=['#ffffff','#111111','#ff4f5e','#ffb800','#2f6bff','#2bb673'];
 function ensureDeco(){if(!S.deco)S.deco={stk:[],pen:[],sel:-1,penOn:false,penColor:'#ff4f5e',penW:8};return S.deco}
-function resetShotState(){S.fstr=1;S.deco={stk:[],pen:[],sel:-1,penOn:false,penColor:'#ff4f5e',penW:8};S.bg={mode:'none',val:''};S.bgOut={};S.masks={};S.bgImg=null;S.decoTab='f';const fb=$('filters');if(fb){fb.dataset.k='';}}
+function resetShotState(){S.fstr=1;S.fx={eye:0,jaw:0};S.warpOut={};S.faces={};S.beautyDone=false;S.deco={stk:[],pen:[],sel:-1,penOn:false,penColor:'#ff4f5e',penW:8};S.bg={mode:'none',val:''};S.bgOut={};S.masks={};S.bgImg=null;S.decoTab='f';const fb=$('filters');if(fb){fb.dataset.k='';}}
 function drawStk(x,W,H,t,showSel){
   const px=t.x*W,py=t.y*H,sz=t.s*W;
   x.save();x.translate(px,py);x.rotate(t.r||0);x.textAlign='center';x.textBaseline='middle';
@@ -1302,7 +1304,7 @@ function bgStatus(t,err){const e=$('bgStatus');if(e){e.textContent=t;e.style.col
 function bgUI(){document.querySelectorAll('#bgModes .chip').forEach(b=>{if(b.dataset.m)b.classList.toggle('on',S.bg&&S.bg.mode===b.dataset.m)});document.querySelectorAll('#bgColors .sw').forEach(b=>b.classList.toggle('on',S.bg&&S.bg.mode==='color'&&S.bg.val===b.dataset.c))}
 let bgBusy=0;
 async function applyBg(mode,val){
-  S.bg={mode,val:val||''};S.bgOut={};bgUI();
+  S.bg={mode,val:val||''};S.bgOut={};S.warpOut={};bgUI();
   if(mode==='none'){bgStatus('원본 배경을 사용합니다.');renderDeco();return}
   const tok=++bgBusy;bgStatus('사람을 인식하는 중… 처음엔 AI 모델을 내려받아 잠시 걸려요.');
   try{
@@ -1351,23 +1353,35 @@ function gifEncode(frames,w,h,delayCs){
   });
   B(0x3B);return new Blob([new Uint8Array(out)],{type:'image/gif'});
 }
+async function buildGif(prog){
+  const picked=S.picked;const frames=[];let W0=480,H0=0;
+  for(let k=0;k<picked.length;k++){
+    const c=cutCanvas(picked[k]);const w=W0,h=Math.round(w*c.height/c.width);H0=h;
+    const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);
+    drawDeco(x,w,h,false);licenseMark(x,w,h);frames.push(x.getImageData(0,0,w,h));
+    if(prog)prog(k+1,picked.length);await new Promise(r=>setTimeout(r,0));
+  }
+  return gifEncode(frames,W0,H0,60);
+}
+function dlBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 async function makeGif(){
   const picked=S.picked;if(!picked||!picked.length)return;
   const btn=$('gifBtn');btn.disabled=true;const old=btn.textContent;btn.textContent='만드는 중…';
-  try{
-    const frames=[];let W0=480,H0=0;
-    for(let k=0;k<picked.length;k++){
-      const c=cutCanvas(picked[k]);const w=W0,h=Math.round(w*c.height/c.width);H0=h;
-      const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);
-      drawDeco(x,w,h,false);licenseMark(x,w,h);frames.push(x.getImageData(0,0,w,h));
-      btn.textContent='만드는 중… '+(k+1)+'/'+picked.length;await new Promise(r=>setTimeout(r,0));
-    }
-    const blob=gifEncode(frames,W0,H0,60);
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='LINSTANT_'+Date.now()+'.gif';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
-    btn.textContent='GIF 저장됨 ('+Math.round(blob.size/1024)+'KB)';setTimeout(()=>btn.textContent=old,2500);
-  }catch(e){btn.textContent='실패: '+(e&&e.message||e);setTimeout(()=>btn.textContent=old,3000)}
+  try{const blob=await buildGif((a,b)=>{btn.textContent='만드는 중… '+a+'/'+b});dlBlob(blob,'LINSTANT_'+Date.now()+'.gif');
+    btn.textContent='GIF 저장됨 ('+Math.round(blob.size/1024)+'KB)';setTimeout(()=>btn.textContent=old,2500)}
+  catch(e){btn.textContent='실패: '+(e&&e.message||e);setTimeout(()=>btn.textContent=old,3000)}
   btn.disabled=false;
 }
+/* 인스타 스토리용 9:16 (1080×1920): 흐린 배경 + 가운데 네컷 */
+function buildStory(){
+  const f=finalCanvas(),W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';
+  const k=Math.max(W/f.width,H/f.height),sm=document.createElement('canvas');sm.width=36;sm.height=64;sm.getContext('2d').drawImage(f,(f.width-W/k)/2,(f.height-H/k)/2,W/k,H/k,0,0,36,64);
+  x.drawImage(sm,0,0,W,H);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,0,W,H);
+  const m=90,s=Math.min((W-m*2)/f.width,(H-m*2)/f.height),w=f.width*s,h=f.height*s,px=(W-w)/2,py=(H-h)/2;
+  x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=50;x.shadowOffsetY=16;x.drawImage(f,px,py,w,h);x.shadowBlur=0;return c;
+}
+async function saveStory(){const b=$('storyBtn');b.disabled=true;const o=b.textContent;b.textContent='만드는 중…';
+  try{const blob=await new Promise(r=>buildStory().toBlob(r,'image/jpeg',.9));dlBlob(blob,'LINSTANT_story_'+Date.now()+'.jpg');b.textContent='저장됨';setTimeout(()=>b.textContent=o,2200)}catch(e){b.textContent='실패';setTimeout(()=>b.textContent=o,2200)}b.disabled=false}
 
 /* ===== v31 운영자 PIN · 이벤트 프리셋 ===== */
 function pinAsk(msg,cb){
@@ -1393,6 +1407,8 @@ function renderPresets(){
    +'<div style="margin-top:14px"><div class="lab">행사 프리셋 (현재 설정 저장/불러오기 · 길게 누르면 삭제)</div><div class="row"><button id="preSave" class="chip">현재 설정 저장</button></div><div id="presetBox" class="row" style="margin-top:8px"></div></div>'
    +'<div style="margin-top:14px"><div class="lab">라이선스</div><div id="licSt" style="font-size:13px;margin-bottom:6px"></div><div class="row"><input id="licIn" type="text" placeholder="키 입력 (HJ1.…)" style="flex:1;min-width:0"><button id="licBtn" class="chip">등록</button></div></div>';
   ops.appendChild(d);
+  setTimeout(()=>  {const r=document.createElement('div');r.innerHTML='<div class="lab">효과음 (카운트다운·셔터·완료음)</div><div class="row"><button id="sndBtn" class="chip"></button></div>';ops.appendChild(r);
+   const u=()=>{$('sndBtn').textContent=SND.on?'효과음 켜짐':'효과음 꺼짐';$('sndBtn').classList.toggle('on',SND.on)};u();$('sndBtn').onclick=()=>{SND.on=!SND.on;store.set('snd',SND.on);u();if(SND.on)sfx('tick')}},0);
   const st=()=>{$('pinSt').textContent=store.get('pin','')?'설정됨':'없음'};st();renderPresets();
   $('pinSet').onclick=()=>pinAsk('새 PIN (숫자 4~8자리)',async v=>{if(v==null)return;if(!/^\d{4,8}$/.test(v)){alert('숫자 4~8자리로 입력하세요.');return}store.set('pin',await sha(v));st()});
   $('pinClr').onclick=()=>pinAsk('현재 PIN',async v=>{if(v==null)return;if(await sha(v)===store.get('pin','')){store.set('pin','');st()}else alert('PIN이 맞지 않습니다.')});
@@ -1419,6 +1435,108 @@ function licenseMark(x,W,H){if(!LIC.enforce||LIC.ok)return;x.save();x.globalAlph
 $('licBtn').onclick=async()=>{const k=$('licIn').value.trim();if(!k)return;store.set('lic',k);await licCheck(true);if(LIC.enforce&&!LIC.ok)alert('키가 올바르지 않거나 만료됐습니다.');else $('licIn').value=''};
 licCheck();
 
+/* ===== v34 효과음 ===== */
+const SND={ctx:null,on:store.get('snd',true)};
+function sndCtx(){if(!SND.ctx){try{SND.ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return null}}if(SND.ctx.state==='suspended')SND.ctx.resume().catch(()=>{});return SND.ctx}
+function tone(f,t0,dur,type,vol){const c=sndCtx();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,c.currentTime+t0);g.gain.linearRampToValueAtTime(vol||.15,c.currentTime+t0+.01);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t0+dur);o.connect(g).connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+dur+.05)}
+function sfx(k){if(!SND.on)return;try{
+  if(k==='tick')tone(880,0,.12,'sine',.12);
+  else if(k==='last')tone(1320,0,.18,'sine',.16);
+  else if(k==='shutter'){const c=sndCtx();if(!c)return;const n=c.createBuffer(1,c.sampleRate*.12,c.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+    const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();f.type='highpass';f.frequency.value=1800;g.gain.value=.5;s.buffer=n;s.connect(f).connect(g).connect(c.destination);s.start();tone(180,0,.07,'square',.08)}
+  else if(k==='done'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.35,'triangle',.13))}
+}catch(_){}}
+document.addEventListener('pointerdown',()=>{if(SND.on)sndCtx()},{once:true,capture:true});
+
+/* ===== v34 촬영 전 필터 + 실시간 미리보기 (SVG 필터로 근사) ===== */
+const PRE_FILTERS=['orig','k_life','k_baby','k_cool','k_cream','k_dusk','portra','kgold','b_pola','k_cam','mono','k_bw'];
+function ensureSvgFilters(){
+  if($('svgF'))return;const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');s.id='svgF';s.setAttribute('width','0');s.setAttribute('height','0');s.style.position='absolute';
+  let h='<defs>';
+  PRE_FILTERS.forEach(id=>{if(id==='orig'||!FS[id])return;const f=FS[id],L=filterLut(id),tv=k=>{const a=[];for(let i=0;i<=16;i++)a.push((L[k][Math.min(255,i*16)]/255).toFixed(3));return a.join(' ')};
+    h+='<filter id="pf_'+id+'" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="'+(f.mono?0:(f.sat||1))+'"/><feComponentTransfer><feFuncR type="table" tableValues="'+tv(0)+'"/><feFuncG type="table" tableValues="'+tv(1)+'"/><feFuncB type="table" tableValues="'+tv(2)+'"/></feComponentTransfer></filter>'});
+  s.innerHTML=h+'</defs>';document.body.appendChild(s);
+}
+function applyPreFilter(){const v=$('video');if(!v)return;const id=S.preFilter||'orig';ensureSvgFilters();v.style.filter=(id==='orig'||!FS[id])?'':'url(#pf_'+id+')'}
+function renderPreFilters(){
+  const box=$('preFilters');if(!box)return;box.innerHTML='';
+  PRE_FILTERS.forEach(id=>{const f=FILTERS.find(x=>x.id===id);if(!f)return;const b=document.createElement('button');b.className='chip'+((S.preFilter||'orig')===id?' on':'');b.textContent=id==='orig'?'원본':f.name;
+    b.onclick=()=>{S.preFilter=id;renderPreFilters();applyPreFilter();sfx('tick')};box.appendChild(b)});
+}
+(function(){
+  const lay=document.querySelector('#s-layout .pickwrap');if(lay){const d=document.createElement('div');d.className='frameSec';d.innerHTML='<div class="lab">촬영 필터 <span>고르면 카메라 화면에 바로 보여요 · 꾸밀 때 바꿀 수 있어요</span></div><div id="preFilters" class="stk" style="flex-wrap:wrap"></div>';lay.appendChild(d)}
+  renderPreFilters();
+})();
+
+/* ===== v34 시즌 프레임 ===== */
+THEMES.push(
+ {id:'xmas',name:'크리스마스',bg:'#1f5a3a',fg:'#fbf3e4',r:0,cat:'시즌',plain:1,accent:'#d63a3a'},
+ {id:'xmas2',name:'홀리데이 레드',bg:'#b3202a',fg:'#fbf3e4',r:0,cat:'시즌',plain:1,accent:'#f4d58d'},
+ {id:'snow',name:'스노우',bg:'#eef3f8',fg:'#27405e',r:0,cat:'시즌',plain:1,accent:'#7aa7e8'},
+ {id:'nye',name:'새해 전야',bg:'#14142b',fg:'#f4d58d',r:0,cat:'시즌',plain:1,accent:'#f4d58d'},
+ {id:'cherry',name:'벚꽃 봄',bg:'#f9dfe6',fg:'#6b2c3e',r:0,cat:'시즌',plain:1,accent:'#e88aa3'},
+ {id:'summer',name:'여름 바다',bg:'#cfeef5',fg:'#0e4a5c',r:0,cat:'시즌',plain:1,accent:'#ff8a5c'},
+ {id:'autumn',name:'가을 단풍',bg:'#b8582b',fg:'#fdf1df',r:0,cat:'시즌',plain:1,accent:'#f4d58d'}
+);
+CATS.unshift('시즌');
+PHRASES.push({k:'크리스마스',t:'MERRY CHRISTMAS'},{k:'연말',t:'HAPPY NEW YEAR'},{k:'송년회',t:'2026 FINALE'});
+
+/* ===== v34 AI 뷰티: 자동 3단계 + 얼굴 인식 눈/턱선 ===== */
+const BEAUTY=[{n:'끔',v:{smooth:0,tone:0,bright:0,sharp:0}},{n:'자연',v:{smooth:35,tone:25,bright:15,sharp:10}},{n:'또렷',v:{smooth:55,tone:40,bright:25,sharp:25}}];
+function autoBeauty(){if(S.beautyDone)return;S.beautyDone=true;const lv=store.get('beauty',1);S.ret=Object.assign(RET0(),BEAUTY[lv]?BEAUTY[lv].v:{});S.fx={eye:0,jaw:0};S.warpOut={}}
+const FACE_MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+let faceP=null;
+function loadFace(){
+  if(faceP)return faceP;
+  faceP=(async()=>{const m=await import(MP_BASE+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(MP_BASE+'/wasm');
+    const mk=del=>m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:FACE_MODEL,delegate:del},runningMode:'IMAGE',numFaces:4});
+    try{return await mk('GPU')}catch(e){return await mk('CPU')}})();
+  faceP.catch(()=>{faceP=null});return faceP;
+}
+async function facesOf(i){
+  S.faces=S.faces||{};if(S.faces[i])return S.faces[i];
+  const fl=await loadFace();const res=fl.detect(cloneSmall(S.shots[i],640));return S.faces[i]=(res.faceLandmarks||[]).map(f=>f.map(p=>[p.x,p.y]));
+}
+function warpFaces(src,faces,eye,jaw){
+  const w=src.width,h=src.height,out=document.createElement('canvas');out.width=w;out.height=h;const ox=out.getContext('2d');ox.drawImage(src,0,0);
+  const sd=src.getContext?src.getContext('2d').getImageData(0,0,w,h):null,sdata=sd.data,od=ox.getImageData(0,0,w,h),dd=od.data;
+  const samp=(x,y,o,c)=>{x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,p=(y0*w+x0)*4+c;return (sdata[p]*(1-fx)+sdata[p+4]*fx)*(1-fy)+(sdata[p+w*4]*(1-fx)+sdata[p+w*4+4]*fx)*fy};
+  const put=(x,y,sx,sy)=>{const o=(y*w+x)*4;dd[o]=samp(sx,sy,o,0);dd[o+1]=samp(sx,sy,o,1);dd[o+2]=samp(sx,sy,o,2)};
+  faces.forEach(lm=>{
+    const P=i=>[lm[i][0]*w,lm[i][1]*h];
+    if(eye>0){[[33,133,159,145],[362,263,386,374]].forEach(([a,b,c,d])=>{const A=P(a),B=P(b),cx=(A[0]+B[0])/2,cy=(P(c)[1]+P(d)[1])/2,ew=Math.hypot(A[0]-B[0],A[1]-B[1]),r=ew*1.15,s=eye*.45;
+      for(let y=Math.max(0,Math.floor(cy-r));y<Math.min(h,cy+r);y++)for(let x=Math.max(0,Math.floor(cx-r));x<Math.min(w,cx+r);x++){const dx=x-cx,dy=y-cy,q=(dx*dx+dy*dy)/(r*r);if(q>=1)continue;const f=1-s*(1-q)*(1-q);put(x,y,cx+dx*f,cy+dy*f)}})}
+    if(jaw>0){const L=P(234),R=P(454),chin=P(152),mouth=P(13),cx=(L[0]+R[0])/2,half=Math.abs(R[0]-L[0])/2,y0=mouth[1],y1=chin[1]+(chin[1]-mouth[1])*.2,s=jaw*.16;
+      for(let y=Math.max(0,Math.floor(y0));y<Math.min(h,y1);y++){const t=(y-y0)/(y1-y0),wy=Math.sin(Math.PI*Math.min(1,t));
+        for(let x=Math.max(0,Math.floor(cx-half*1.1));x<Math.min(w,cx+half*1.1);x++){const ax=Math.abs(x-cx)/half;if(ax>1.1)continue;const wx=Math.min(1,ax*1.4)*(ax>1?(1.1-ax)/.1:1);put(x,y,cx+(x-cx)*(1+s*wy*wx),y)}}}
+  });
+  ox.putImageData(od,0,0);return out;
+}
+function baseSrc(i){return (S.bgOut&&S.bgOut[i])||S.shots[i]}
+function shotSrc(i){return (S.warpOut&&S.warpOut[i])||baseSrc(i)}
+let warpTok=0;
+async function applyWarp(){
+  const fx=S.fx||{eye:0,jaw:0};S.warpOut={};if(!fx.eye&&!fx.jaw){mockDeco();return}
+  const tok=++warpTok,st=$('faceSt');if(st)st.textContent='얼굴을 인식하는 중… 처음엔 AI 모델을 내려받아요(인터넷 필요).';
+  try{let found=0;for(const i of S.picked){const fs=await facesOf(i);if(tok!==warpTok)return;if(fs.length){found++;S.warpOut[i]=warpFaces(baseSrc(i),fs,fx.eye/100,fx.jaw/100)}}
+    if(st)st.textContent=found?('얼굴 '+found+'컷에 적용됐어요.'):'얼굴을 찾지 못했어요. 정면이 잘 보이게 찍어 보세요.'}
+  catch(e){if(st)st.textContent='얼굴 인식 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'}
+  if(tok===warpTok)mockDeco();
+}
+function renderBeautyUI(rb){
+  const head=document.createElement('div');head.className='row';head.innerHTML='<span style="font-weight:800;margin-right:8px">자동 뷰티</span>';
+  const cur=BEAUTY.findIndex(b=>Object.keys(b.v).every(k=>b.v[k]===S.ret[k]));
+  BEAUTY.forEach((b,i)=>{const c=document.createElement('button');c.className='chip'+(i===cur?' on':'');c.textContent=b.n;c.onclick=()=>{store.set('beauty',i);S.ret=Object.assign(RET0(),b.v);renderDeco()};head.appendChild(c)});
+  rb.prepend(head);
+  [['eye','눈 크게'],['jaw','턱선 정리']].forEach(([k,nm])=>{
+    const row=document.createElement('label');row.className='rrow';const v=(S.fx&&S.fx[k])||0;
+    row.innerHTML='<span>'+nm+'</span><input type="range" min="0" max="100" step="5" value="'+v+'"><b>'+v+'</b>';
+    const inp=row.querySelector('input'),val=row.querySelector('b');let tm;
+    inp.oninput=()=>{S.fx=S.fx||{eye:0,jaw:0};S.fx[k]=+inp.value;val.textContent=inp.value;clearTimeout(tm);tm=setTimeout(applyWarp,250)};rb.appendChild(row)});
+  const st=document.createElement('div');st.id='faceSt';st.className='note';st.textContent='눈·턱선은 얼굴을 인식해 자연스럽게 보정해요.';rb.appendChild(st);
+}
+
 /* ===== 4. 컷 선택 ===== */
 function toPick(){S.picked=[];renderPick();show('s-pick')}
 function renderPick(){
@@ -1440,7 +1558,7 @@ $('pickRetry').onclick=()=>{S.shots=[];S.picked=[];renderLayout();show('s-layout
 
 document.querySelectorAll('#decoTabs button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;$('decoSide').dataset.t=t;$('s-deco').dataset.tab=t;S.decoTab=t;if(t!=='d'&&S.deco)S.deco.penOn=false;syncPenUI();redrawDeco();document.querySelectorAll('#decoTabs button').forEach(x=>x.classList.toggle('on',x===b));$('decoSide').scrollTop=0});
 $('decoMock').onclick=()=>{if(!S.picked||!S.picked.length||S.decoTab==='d')return;const c=compose(layoutOf(S.outLayout),themeOf(S.theme),S.filter,S.picked,.8);const o=document.createElement('div');o.className='zoomov';o.appendChild(c);const x=document.createElement('i');x.textContent='닫기';o.appendChild(x);o.onclick=()=>o.remove();document.body.appendChild(o)};
-$('pickNext').onclick=()=>{S.outLayout=S.layout;S.filter='orig';renderDeco();show('s-deco')};
+$('pickNext').onclick=()=>{S.outLayout=S.layout;S.filter=S.preFilter||'orig';S.fstr=1;if(typeof autoBeauty==='function')autoBeauty();renderDeco();show('s-deco')};
 
 /* ===== 추천 프레임 ===== */
 function photoStats(){
@@ -1500,7 +1618,7 @@ function renderDeco(){
     const inp=row.querySelector('input'),val=row.querySelector('b');let tm=null;
     inp.oninput=()=>{S.ret[k]=+inp.value;val.textContent=inp.value;clearTimeout(tm);tm=setTimeout(()=>mockDeco(),80)};
     rb.appendChild(row)});
-  const rz=document.createElement('button');rz.className='chip';rz.textContent='보정 초기화';rz.onclick=()=>{S.ret=RET0();renderDeco()};rb.appendChild(rz);
+  const rz=document.createElement('button');rz.className='chip';rz.textContent='보정 초기화';rz.onclick=()=>{S.ret=RET0();S.fx={eye:0,jaw:0};S.warpOut={};renderDeco()};rb.appendChild(rz);renderBeautyUI(rb);
   syncBgForPicked();syncPenUI();bgUI();
   recButtons(L);
   themeButtons('decoThemes',S.theme,id=>{S.theme=id;store.set('theme',id);renderDeco()},L);
@@ -1520,7 +1638,7 @@ $('decoNext').onclick=()=>{renderDone();show('s-done')};
 /* ===== 6. 완료 ===== */
 function compose(L,theme,filter,picked,scale,noText){const c=compose0(L,theme,filter,picked,scale,noText);if(!noText)overlayExtras(c);return c}
 function finalCanvas(){return compose(layoutOf(S.outLayout),themeOf(S.theme),S.filter,S.picked,1)}
-function renderDone(){
+function renderDone(){sfx('done');
   const L=layoutOf(S.outLayout);
   showMock('doneMock',compose(L,themeOf(S.theme),S.filter,S.picked,.4));
   $('doneLead').textContent=L.name+' · '+L.desc+' · '+L.w+'×'+L.h+'px';
@@ -1553,7 +1671,7 @@ function drawQR(text){
   const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),s=8,m=2,cv=document.createElement('canvas');
   cv.width=cv.height=(n+m*2)*s;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#2b2724';
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+m)*s,(y+m)*s,s,s);return cv}
-setTimeout(()=>{const g=$('gifBtn');if(g)g.onclick=makeGif},0);
+setTimeout(()=>{const g=$('gifBtn');if(g)g.onclick=makeGif;const t=$('storyBtn');if(t)t.onclick=saveStory},0);
 function cutCanvas(i){const src=shotSrc(i);const w=Math.min(1280,src.width),h=Math.round(w*src.height/src.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);
   const hasRet=S.ret&&(S.ret.smooth||S.ret.bright||S.ret.sharp||S.ret.tone);if((S.filter&&S.filter!=='orig')||hasRet){const im=x.getImageData(0,0,w,h);if(S.filter&&S.filter!=='orig')applyFilterData(im.data,S.filter,w,h,S.fstr);if(hasRet)retouchData(im,w,h,S.ret);x.putImageData(im,0,0)}return c}
 async function up(blob,type,kind,sid){const r=await fetch('/api/upload?kind='+kind+(sid?'&sid='+encodeURIComponent(sid):''),{method:'POST',headers:{'content-type':type},body:blob});if(!r.ok)throw new Error(r.status);return r.json()}
@@ -1569,6 +1687,8 @@ async function makeQR(){
     box.classList.remove('hide');btn.textContent='QR 다시 만들기';btn.disabled=false;
     (async()=>{try{
       for(let k=0;k<S.picked.length;k++){if(tok!==S.qrTok)return;const cb=await new Promise(r=>cutCanvas(S.picked[k]).toBlob(r,'image/jpeg',.9));await up(cb,'image/jpeg','cut'+k,sid)}
+      try{const sb=await new Promise(r=>buildStory().toBlob(r,'image/jpeg',.85));if(tok!==S.qrTok)return;if(sb&&sb.size<4300000)await up(sb,'image/jpeg','story',sid)}catch(e){console.log('story',e)}
+      try{const gb=await buildGif();if(tok!==S.qrTok)return;if(gb.size<4300000)await up(gb,'image/gif','gif',sid)}catch(e){console.log('gif',e)}
       if(!S.liveP)S.liveP=makeLive();const vb=await S.liveP;if(tok!==S.qrTok)return;
       if(vb&&vb.size<4300000){await up(vb,vb.type||'video/mp4','video',sid);const n=$('qrNote');if(n)n.textContent='휴대폰 카메라로 스캔하세요 · 사진·컷·영상 모두 저장 가능\n사진·영상은 24시간 후 자동 삭제됩니다'}
     }catch(e){console.log('extra upload',e)}})();

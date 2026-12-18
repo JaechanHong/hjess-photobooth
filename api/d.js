@@ -5,8 +5,8 @@ export default async function handler(req, res) {
   const r = await fetch(url);
   if (!r.ok) return res.status(404).send('사진이 만료되었거나 없습니다');
   const buf = Buffer.from(await r.arrayBuffer());
-  const ext = (url.pathname.match(/\.(jpg|mp4|webm)$/) || [, 'jpg'])[1];
-  const ct = { jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' }[ext];
+  const ext = (url.pathname.match(/\.(jpg|mp4|webm|gif)$/) || [, 'jpg'])[1];
+  const ct = { jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm', gif: 'image/gif' }[ext];
   const base = (url.pathname.split('/').pop() || 'photo').replace(/\.[a-z0-9]+$/, '');
   res.setHeader('content-type', ct);
   res.setHeader('content-disposition', `attachment; filename="4cut_${base}.${ext}"`);

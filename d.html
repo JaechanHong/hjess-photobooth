@@ -18,6 +18,7 @@ p.note{font-size:13px;color:#777;line-height:1.6;margin-top:22px}
 <h1>네컷사진이 도착했어요</h1><p class="sub" id="sub">버튼 한 번이면 사진 앱에 저장돼요</p>
 <img class="main" id="im" alt="네컷사진">
 <button id="saveMain">사진 앱에 저장</button>
+<div id="extraBox" hidden><h2>더 받기</h2><div id="extras"></div></div>
 <div id="cutBox" hidden><h2>한 컷씩 저장</h2><div class="cuts" id="cuts"></div></div>
 <div id="vidBox" hidden><h2>움직이는 네컷</h2><div id="vidWrap"></div></div>
 <p class="note">저장 버튼이 안 되면 사진을 길게 눌러 &lsquo;사진 앱에 저장&rsquo;을 고르세요.<br>사진과 영상은 24시간 후 자동 삭제됩니다.</p>
@@ -46,6 +47,8 @@ else if(s){
       const ph=files.find(f=>f.name.startsWith('photo'));if(ph&&!$('im').src)setMain(ph.url);
       const cuts=files.filter(f=>/^cut\d/.test(f.name)).sort((a,b)=>a.name<b.name?-1:1);
       if(cuts.length&&!haveCuts){haveCuts=true;$('cutBox').hidden=false;cuts.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<img src="'+c.url+'" alt=""><span>'+(i+1)+'컷 저장</span>';b.onclick=()=>save(c.url,'cut'+(i+1)+'.jpg',b.querySelector('span'));$('cuts').appendChild(b)})}
+      {const ex=$('extras'),mk=(f,label,fn)=>{if(!f||ex.querySelector('[data-n="'+f.name+'"]'))return;$('extraBox').hidden=false;const w=document.createElement('div');w.dataset.n=f.name;w.style.marginBottom='14px';w.innerHTML='<img src="'+f.url+'" alt="" style="width:100%;border-radius:14px;display:block"><button class="sec" style="margin-top:8px">'+label+'</button>';w.querySelector('button').onclick=()=>save(f.url,fn,w.querySelector('button'));prefetch(f.url,fn);ex.appendChild(w)};
+        mk(files.find(f=>f.name.startsWith('story')),'스토리용 저장 (9:16)','story.jpg');mk(files.find(f=>f.name.startsWith('gif')),'GIF 움짤 저장','4cut.gif')}
       const v=files.find(f=>f.name.startsWith('video'));
       if(v&&!haveVid){haveVid=true;$('vidBox').hidden=false;const ext=v.name.split('.').pop();$('vidWrap').innerHTML='<video src="'+v.url+'" playsinline muted loop autoplay controls></video><button class="sec" id="saveVid">영상 저장</button>';prefetch(v.url,'4cut.'+ext);$('saveVid').onclick=()=>save(v.url,'4cut.'+ext,$('saveVid'))}
       else if(!v&&tries<40){if(!$('vidWait')){$('vidBox').hidden=false;$('vidWrap').innerHTML='<div class="wait" id="vidWait">움직이는 네컷을 만드는 중이에요… 잠시 후 자동으로 나타나요</div>'}}
