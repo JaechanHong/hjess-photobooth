@@ -804,7 +804,12 @@ function applyFilterData(d,f,w,h,k){
   }
   if(orig){for(let i=0;i<d.length;i+=4){d[i]=orig[i]+(d[i]-orig[i])*k;d[i+1]=orig[i+1]+(d[i+1]-orig[i+1])*k;d[i+2]=orig[i+2]+(d[i+2]-orig[i+2])*k}}
 }
-function isSkin(r,g,b){return r>95&&g>40&&b>20&&r>g&&r>b&&(r-g)>12&&(r-Math.min(g,b))>15&&r-b<150}
+function isSkin(r,g,b){
+  if(r<45||r<=g*1.02||r<=b)return false;
+  const y=.299*r+.587*g+.114*b,cb=128-.168736*r-.331264*g+.5*b,cr=128+.5*r-.418688*g-.081312*b;
+  if(y<28||y>252)return false;
+  if(!(cb>=72&&cb<=130&&cr>=132&&cr<=176))return false;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);return mx>0&&(mx-mn)/mx>.12&&(mx-mn)/mx<.75}
 function retouchData(im,w,h,ret){
   if(!ret||(!ret.smooth&&!ret.bright&&!ret.sharp&&!ret.tone))return;
   const t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').putImageData(im,0,0);
@@ -858,7 +863,8 @@ function show(id){stageBanner(id);if(id==='s-start')requestAnimationFrame(fitHer
   clearTimeout(idleT);if(id==='s-done')idleT=setTimeout(()=>goStart(),180000);
   setTimeout(updateGuides,60);
 }
-function goStart(){resetShotState();S.ret=RET0();S.shots=[];S.picked=[];S.filter='orig';S.sticker='none';S.dateStr='';show('s-start')}
+function freeMem(){try{const z=c=>{if(c&&c.width){c.width=1;c.height=1}};(S.shots||[]).forEach(z);[S.bgOut,S.warpOut,S.masks].forEach(o=>{if(o)Object.keys(o).forEach(k=>z(o[k]))})}catch(e){}}
+function goStart(){freeMem();resetShotState();S.ret=RET0();S.shots=[];S.picked=[];S.filter='orig';S.sticker='none';S.dateStr='';show('s-start')}
 document.addEventListener('pointerdown',()=>{if($('s-done').classList.contains('on')){clearTimeout(idleT);idleT=setTimeout(goStart,180000)}},true);
 
 
@@ -1145,6 +1151,17 @@ function grab(){
   if(S.mirror){x.translate(w,0);x.scale(-1,1)}
   x.drawImage(video,0,0,w,h);return c;
 }
+function lumOf(c){const t=document.createElement('canvas');t.width=32;t.height=18;const x=t.getContext('2d');x.drawImage(c,0,0,32,18);const d=x.getImageData(0,0,32,18).data;let s=0,s2=0,n=d.length/4;for(let i=0;i<d.length;i+=4){const l=.299*d[i]+.587*d[i+1]+.114*d[i+2];s+=l;s2+=l*l}const m=s/n;return {m,sd:Math.sqrt(Math.max(0,s2/n-m*m))}}
+async function grabSafe(){
+  let c=grab();
+  for(let t=0;t<3;t++){
+    let L;try{L=lumOf(c)}catch(e){return c}
+    if(L.m>6||L.sd>3)return c; /* 정상 */
+    try{window.__log&&window.__log('camera','black frame '+Math.round(L.m))}catch(e){}
+    if(t===1&&typeof startCamera==='function'&&S.camOk){try{await startCamera()}catch(e){}}
+    await sleep(350);c=grab();
+  }
+  return c}
 function cloneSmall(src,w){w=w||320;const c=document.createElement('canvas');c.width=w;c.height=Math.round(w*src.height/src.width);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 function renderHud(cur,total){
   $('shotno').innerHTML=Math.min(cur+1,total)+' / '+total+'<small>'+(cur<total?'포즈 준비!':'')+'</small>';
@@ -1173,7 +1190,7 @@ async function startShoot(){
     const cp=beginClip(Math.max(0,S.secs-2)*1000);
     if(!await countdown(S.secs)){cp.cancel();break}
     sfx('shutter');const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
-    S.shots[i]=grab();cp.stop().then(b=>{S.clips[i]=b});renderHud(i+1,total);{const r=$('stage').getBoundingClientRect();fxText('찰칵! '+SHOTMSG[i%SHOTMSG.length],r.left+r.width/2,r.top+r.height*.3)}
+    S.shots[i]=await grabSafe();cp.stop().then(b=>{S.clips[i]=b});renderHud(i+1,total);{const r=$('stage').getBoundingClientRect();fxText('찰칵! '+SHOTMSG[i%SHOTMSG.length],r.left+r.width/2,r.top+r.height*.3)}
     await sleep(700);
   }
   S.running=false;$('pose').classList.add('hide');
@@ -1341,17 +1358,27 @@ function loadSeg(){
   })();
   segP.catch(()=>{segP=null});return segP;
 }
+function segRaw(seg,cv){
+  const res=seg.segment(cv),ms=res.confidenceMasks||[];
+  const m=ms.length>1?ms[1]:ms[0],w=m.width,h=m.height,f=Float32Array.from(m.getAsFloat32Array());
+  if(ms.length<2){let cs=0,cn=0,bs=0,bn=0;for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4){const v=f[y*w+x],c=(x>w*.3&&x<w*.7&&y>h*.3&&y<h*.8);if(c){cs+=v;cn++}else if(x<w*.1||x>w*.9){bs+=v;bn++}}if(cn&&bn&&cs/cn<bs/bn)for(let k=0;k<f.length;k++)f[k]=1-f[k]}
+  try{if(m.close)m.close();ms.forEach(q=>{try{q.close()}catch(_){}})}catch(_){}
+  return {f,w,h}}
 async function personMask(i){
   if(S.masks[i])return S.masks[i];
-  const seg=await loadSeg(),src=S.shots[i],sm=cloneSmall(src,512);
-  const res=seg.segment(sm);const ms=res.confidenceMasks||[];
-  let m=ms.length>1?ms[1]:ms[0];const w=m.width,h=m.height,f=m.getAsFloat32Array();
-  /* 극성 판별: 사람은 보통 화면 중앙에 있음 → 중앙 평균이 테두리 평균보다 낮으면 반전 */
-  if(ms.length<2){let cs=0,cn=0,bs=0,bn=0;for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4){const v=f[y*w+x],c=(x>w*.3&&x<w*.7&&y>h*.3&&y<h*.8);if(c){cs+=v;cn++}else if(x<w*.1||x>w*.9){bs+=v;bn++}}if(cn&&bn&&cs/cn<bs/bn)for(let k=0;k<f.length;k++)f[k]=1-f[k]}
+  const seg=await loadSeg(),src=S.shots[i],sm=cloneSmall(src,768);
+  const a=segRaw(seg,sm);let f=a.f;const w=a.w,h=a.h;
+  try{ /* 좌우반전 평균(TTA): 경계 흔들림·구멍 감소 */
+    const fl=document.createElement('canvas');fl.width=sm.width;fl.height=sm.height;const fx=fl.getContext('2d');fx.translate(sm.width,0);fx.scale(-1,1);fx.drawImage(sm,0,0);
+    const b=segRaw(seg,fl);if(b.w===w&&b.h===h){for(let y=0;y<h;y++)for(let x=0;x<w;x++){f[y*w+x]=(f[y*w+x]+b.f[y*w+(w-1-x)])*.5}}
+  }catch(_){}
   const mc=document.createElement('canvas');mc.width=w;mc.height=h;const mx=mc.getContext('2d'),id=mx.createImageData(w,h);
-  for(let k=0;k<f.length;k++){let v=(f[k]-.35)/.3;v=v<0?0:v>1?1:v;v=v*v*(3-2*v);id.data[k*4]=id.data[k*4+1]=id.data[k*4+2]=255;id.data[k*4+3]=Math.round(v*255)}
-  mx.putImageData(id,0,0);if(m.close)m.close();ms.forEach(q=>{try{q.close()}catch(_){}});
-  return S.masks[i]=mc;
+  for(let k=0;k<f.length;k++){let v=(f[k]-.38)/.26;v=v<0?0:v>1?1:v;v=v*v*(3-2*v);id.data[k*4]=id.data[k*4+1]=id.data[k*4+2]=255;id.data[k*4+3]=Math.round(v*255)}
+  mx.putImageData(id,0,0);
+  /* 가장자리 부드럽게 + 후광 줄이기: 살짝 블러한 알파를 다시 한 번 대비 보정 */
+  const sc=document.createElement('canvas');sc.width=w;sc.height=h;const sx=sc.getContext('2d');sx.filter='blur(1.2px)';sx.drawImage(mc,0,0);
+  const d2=sx.getImageData(0,0,w,h),dd=d2.data;for(let k=3;k<dd.length;k+=4){let v=(dd[k]/255-.12)/.76;v=v<0?0:v>1?1:v;dd[k]=Math.round(v*255)}sx.putImageData(d2,0,0);
+  return S.masks[i]=sc;
 }
 function buildBg(i,mask){
   const src=S.shots[i],w=src.width,h=src.height,out=document.createElement('canvas');out.width=w;out.height=h;const x=out.getContext('2d');
@@ -1370,7 +1397,7 @@ async function applyBg(mode,val){
   if(mode==='none'){bgStatus('원본 배경을 사용합니다.');renderDeco();return}
   const tok=++bgBusy;bgStatus('사람을 인식하는 중… 처음엔 AI 모델을 내려받아 잠시 걸려요.');
   try{
-    for(let k=0;k<S.picked.length;k++){if(tok!==bgBusy)return;const i=S.picked[k];const m=await personMask(i);if(tok!==bgBusy)return;S.bgOut[i]=buildBg(i,m);bgStatus('배경 적용 중… '+(k+1)+' / '+S.picked.length)}
+    for(let k=0;k<S.picked.length;k++){if(tok!==bgBusy)return;const i=S.picked[k];const m=await personMask(i);if(tok!==bgBusy)return;S.bgOut[i]=buildBg(i,m);await sleep(0);bgStatus('배경 적용 중… '+(k+1)+' / '+S.picked.length)}
     bgStatus('배경이 적용됐어요. 사람이 잘 안 오려지면 밝고 단순한 곳에서 다시 찍어 보세요.');
   }catch(e){S.bg={mode:'none',val:''};S.bgOut={};bgUI();bgStatus('AI 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. ('+(e&&e.message||e)+')',true)}
   renderDeco();
@@ -1556,9 +1583,69 @@ function loadFace(){
     try{return await mk('GPU')}catch(e){return await mk('CPU')}})();
   faceP.catch(()=>{faceP=null});return faceP;
 }
+let faceLoP=null;
+function loadFaceLo(){
+  if(faceLoP)return faceLoP;
+  faceLoP=(async()=>{const m=await import(MP_BASE+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(MP_BASE+'/wasm');
+    const mk=del=>m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:FACE_MODEL,delegate:del},runningMode:'IMAGE',numFaces:2,minFaceDetectionConfidence:.3,minFacePresenceConfidence:.3,minTrackingConfidence:.3});
+    try{return await mk('GPU')}catch(e){return await mk('CPU')}})();
+  faceLoP.catch(()=>{faceLoP=null});return faceLoP;
+}
+function xform(c,o){ // o:{f:여백배율,rot:도,bright,zoom:0~1 중앙확대}
+  let sc=c;if(o.zoom&&o.zoom<1){const w=c.width*o.zoom,h=c.height*o.zoom,z=document.createElement('canvas');z.width=Math.round(w);z.height=Math.round(h);z.getContext('2d').drawImage(c,(c.width-w)/2,(c.height-h)/2,w,h,0,0,z.width,z.height);sc=z}
+  const w=sc.width,h=sc.height,f=o.f||1,th=(o.rot||0)*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th);
+  const W=Math.round((Math.abs(w*cs)+Math.abs(h*sn))*f),H=Math.round((Math.abs(w*sn)+Math.abs(h*cs))*f);
+  const q=document.createElement('canvas');q.width=W;q.height=H;const x=q.getContext('2d');
+  x.fillStyle='#777';x.fillRect(0,0,W,H);
+  if(f>1||th){x.save();x.filter='blur(24px) brightness(.7)';x.translate(W/2,H/2);x.rotate(th);x.drawImage(sc,-w*.7,-h*.7,w*1.4,h*1.4);x.restore()}
+  x.save();x.filter=o.bright?'brightness(1.6) contrast(1.12)':'none';x.translate(W/2,H/2);x.rotate(th);x.drawImage(sc,-w/2,-h/2,w,h);x.restore();
+  const zo=o.zoom&&o.zoom<1?o.zoom:1,ow=c.width,oh=c.height;
+  return {c:q,map:p=>{const dx=p.x*W-W/2,dy=p.y*H-H/2,rx=dx*cs+dy*sn,ry=-dx*sn+dy*cs;return [(rx/w*zo)+.5,(ry/h*zo)+.5]}}}
+function faceOk(f){ // 가짜 얼굴 걸러내기: 크기·비율·눈 위치 검증
+  if(!f||f.length<400)return false;let x0=9,x1=-9,y0=9,y1=-9;f.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+  const bw=x1-x0,bh=y1-y0;if(bw<.04||bh<.04||bw>2.2||bh>2.2)return false;
+  const r=bh/bw;if(r<.55||r>2.2)return false;
+  const eyeD=Math.hypot(f[33][0]-f[263][0],f[33][1]-f[263][1]),faceW=Math.hypot(f[234][0]-f[454][0],f[234][1]-f[454][1]);
+  return faceW>0&&eyeD/faceW>.55&&eyeD/faceW<1.05}
+function bigFace(list){let b=null,ba=-1;list.filter(faceOk).forEach(f=>{let x0=9,x1=-9,y0=9,y1=-9;f.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});const a=(x1-x0)*(y1-y0);if(a>ba){ba=a;b=f}});return b?[b]:[]}
+const DET_MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+let faceDetP=null;
+function loadFaceDet(){
+  if(faceDetP)return faceDetP;
+  faceDetP=(async()=>{const m=await import(MP_BASE+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(MP_BASE+'/wasm');
+    const mk=del=>m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:DET_MODEL,delegate:del},runningMode:'IMAGE',minDetectionConfidence:.3});
+    try{return await mk('GPU')}catch(e){return await mk('CPU')}})();
+  faceDetP.catch(()=>{faceDetP=null});return faceDetP;
+}
+// 검출기로 위치를 먼저 찾고, 그 주변을 잘라 표준 크기로 키운 뒤 랜드마크 재검출
+function viaDetector(det,lm,c,o){
+  const q=xform(c,o),d=det.detect(q.c).detections||[];let best=[];
+  for(const it of d){const b=it.boundingBox,sc=(it.categories&&it.categories[0]&&it.categories[0].score)||0;if(!b||sc<.45)continue;
+    for(const k of [2.2,3.2]){
+      const side=Math.max(b.width,b.height)*k,cx=b.originX+b.width/2,cy=b.originY+b.height/2,sz=Math.max(64,Math.round(side)),cr=document.createElement('canvas');
+      const out=320;cr.width=out;cr.height=out;const x=cr.getContext('2d');x.fillStyle='#777';x.fillRect(0,0,out,out);
+      x.filter='brightness(1.25) contrast(1.08)';x.drawImage(q.c,cx-sz/2,cy-sz/2,sz,sz,0,0,out,out);
+      const r=lm.detect(cr),L=(r.faceLandmarks||[]).map(F=>F.map(p=>{const gx=(cx-sz/2+p.x*sz)/q.c.width,gy=(cy-sz/2+p.y*sz)/q.c.height;return q.map({x:gx,y:gy})}));
+      best=bigFace(L);if(best.length)return best}}
+  return best}
 async function facesOf(i){
   S.faces=S.faces||{};if(S.faces[i])return S.faces[i];
-  const fl=await loadFace();const res=fl.detect(cloneSmall(S.shots[i],640));return S.faces[i]=(res.faceLandmarks||[]).map(f=>f.map(p=>[p.x,p.y]));
+  const fl=await loadFace(),c=cloneSmall(S.shots[i],640),pt=r=>(r.faceLandmarks||[]).map(f=>f.map(p=>[p.x,p.y]));
+  let out=pt(fl.detect(c)).filter(faceOk);
+  if(!out.length){
+    const lo=await loadFaceLo(),hi=cloneSmall(S.shots[i],1280),T0=performance.now(),late=()=>performance.now()-T0>7000;
+    try{const det=await loadFaceDet();for(const o of [{},{f:1.8},{f:2,rot:-30},{f:2,rot:30},{f:2,rot:90},{f:2,rot:-90},{f:2,rot:180},{f:2.6,bright:1},{zoom:.5,f:1.5}]){if(late())break;out=viaDetector(det,lo,c,o);if(out.length)break}}catch(e){}
+    if(!out.length){
+    const tries=[[lo,c,{}],[fl,c,{f:1.8}],[lo,c,{f:1.8,bright:1}]];
+    [0,-20,20,-40,40,-65,65,90,-90,180].forEach(r=>{tries.push([lo,c,{f:2,rot:r,bright:r%40==0?1:0}])});
+    tries.push([lo,hi,{}],[lo,c,{zoom:.6,f:1.4}],[lo,c,{zoom:.4,f:1.4}],[lo,hi,{f:1.5,bright:1}],[lo,c,{f:3,bright:1}],[lo,c,{f:2.6,rot:25,bright:1}],[lo,c,{f:2.6,rot:-25,bright:1}]);
+    for(const [m,src,o] of tries){
+      if(late())break;
+      try{const q=xform(src,o),r=m.detect(q.c);out=bigFace((r.faceLandmarks||[]).map(L=>L.map(p=>q.map(p))));if(out.length)break}catch(e){}
+    }
+    }
+  }
+  return S.faces[i]=out;
 }
 function warpFaces(src,faces,eye,jaw){
   const w=src.width,h=src.height,out=document.createElement('canvas');out.width=w;out.height=h;const ox=out.getContext('2d');ox.drawImage(src,0,0);
@@ -1567,9 +1654,9 @@ function warpFaces(src,faces,eye,jaw){
   const put=(x,y,sx,sy)=>{const o=(y*w+x)*4;dd[o]=samp(sx,sy,o,0);dd[o+1]=samp(sx,sy,o,1);dd[o+2]=samp(sx,sy,o,2)};
   faces.forEach(lm=>{
     const P=i=>[lm[i][0]*w,lm[i][1]*h];
-    if(eye>0){[[33,133,159,145],[362,263,386,374]].forEach(([a,b,c,d])=>{const A=P(a),B=P(b),cx=(A[0]+B[0])/2,cy=(P(c)[1]+P(d)[1])/2,ew=Math.hypot(A[0]-B[0],A[1]-B[1]),r=ew*1.15,s=eye*.45;
+    if(eye>0){[[33,133,159,145],[362,263,386,374]].forEach(([a,b,c,d])=>{const A=P(a),B=P(b),cx=(A[0]+B[0])/2,cy=(P(c)[1]+P(d)[1])/2,ew=Math.hypot(A[0]-B[0],A[1]-B[1]),r=ew*1.15,s=eye*.6;
       for(let y=Math.max(0,Math.floor(cy-r));y<Math.min(h,cy+r);y++)for(let x=Math.max(0,Math.floor(cx-r));x<Math.min(w,cx+r);x++){const dx=x-cx,dy=y-cy,q=(dx*dx+dy*dy)/(r*r);if(q>=1)continue;const f=1-s*(1-q)*(1-q);put(x,y,cx+dx*f,cy+dy*f)}})}
-    if(jaw>0){const L=P(234),R=P(454),chin=P(152),mouth=P(13),cx=(L[0]+R[0])/2,half=Math.abs(R[0]-L[0])/2,y0=mouth[1],y1=chin[1]+(chin[1]-mouth[1])*.2,s=jaw*.16;
+    if(jaw>0){const L=P(234),R=P(454),chin=P(152),mouth=P(13),cx=(L[0]+R[0])/2,half=Math.abs(R[0]-L[0])/2,y0=mouth[1],y1=chin[1]+(chin[1]-mouth[1])*.2,s=jaw*.24;
       for(let y=Math.max(0,Math.floor(y0));y<Math.min(h,y1);y++){const t=(y-y0)/(y1-y0),wy=Math.sin(Math.PI*Math.min(1,t));
         for(let x=Math.max(0,Math.floor(cx-half*1.1));x<Math.min(w,cx+half*1.1);x++){const ax=Math.abs(x-cx)/half;if(ax>1.1)continue;const wx=Math.min(1,ax*1.4)*(ax>1?(1.1-ax)/.1:1);put(x,y,cx+(x-cx)*(1+s*wy*wx),y)}}}
   });
@@ -1582,7 +1669,7 @@ async function applyWarp(){
   const fx=S.fx||{eye:0,jaw:0};S.warpOut={};if(!fx.eye&&!fx.jaw){mockDeco();return}
   const tok=++warpTok,st=$('faceSt');if(st)st.textContent='얼굴을 인식하는 중… 처음엔 AI 모델을 내려받아요(인터넷 필요).';
   try{let found=0;for(const i of S.picked){const fs=await facesOf(i);if(tok!==warpTok)return;if(fs.length){found++;S.warpOut[i]=warpFaces(baseSrc(i),fs,fx.eye/100,fx.jaw/100)}}
-    if(st)st.textContent=found?('얼굴 '+found+'컷에 적용됐어요.'):'얼굴을 찾지 못했어요. 정면이 잘 보이게 찍어 보세요.'}
+    if(st)st.textContent=found?('얼굴 '+found+'컷에 적용됐어요.'):'얼굴을 찾지 못했어요. 한 걸음 물러나 밝은 곳에서 정면으로 찍어 보세요.'}
   catch(e){if(st)st.textContent='얼굴 인식 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'}
   if(tok===warpTok)mockDeco();
 }
@@ -1776,9 +1863,22 @@ $('eyebrow').textContent='NO.'+fmtDate(new Date()).replace(/\./g,'')+'  —  PHO
 applyEvent();loadLogo();renderOps();renderLayout();$('brandline').textContent=S.title||'PHOTO BOOTH';setHero();addEventListener('resize',()=>setTimeout(fitHero,100));
 if(document.fonts&&document.fonts.load){Promise.all(['600 40px "Bodoni Moda"','italic 400 40px "Bodoni Moda"','400 40px "Abril Fatface"','700 40px Oswald','500 40px Oswald','600 40px Montserrat','500 40px "Playfair Display"','italic 400 40px "Playfair Display"','700 40px Caveat'].map(f=>document.fonts.load(f,'Aa'))).then(()=>{const on=document.querySelector('.screen.on');if(!on)return;if(on.id==='s-deco')renderDeco();else if(on.id==='s-layout')renderLayout()}).catch(()=>{})}
 
+/* ===== v43 안정성 강화: AI 작업 시간제한 · 전체 화면 자동 초기화 · 오류 폭주 복구 ===== */
+{
+  const tmo=(p,ms,tag)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error(tag+' 시간 초과')),ms))]);
+  const _pm=personMask;personMask=function(i){return tmo(_pm(i),60000,'배경 분리')};
+  const _fo=facesOf;facesOf=function(i){return tmo(_fo(i),40000,'얼굴 인식')};
+  /* 어느 화면이든 오래 방치되면 시작 화면으로 (촬영 중·진행 중 제외) */
+  let it=null;const arm=()=>{clearTimeout(it);it=setTimeout(()=>{try{const on=document.querySelector('.screen.on');if(S.running||!on||on.id==='s-start'){arm();return}goStart()}catch(e){}},600000)};
+  ['pointerdown','keydown'].forEach(n=>document.addEventListener(n,arm,true));arm();
+  /* 오류가 짧은 시간에 몰리면 안전하게 시작 화면으로 */
+  let errs=[],lastReset=0;const burst=()=>{const now=Date.now();errs=errs.filter(t=>now-t<60000);errs.push(now);
+    if(errs.length>=8&&now-lastReset>120000){lastReset=now;errs=[];try{const on=document.querySelector('.screen.on');if(on&&on.id!=='s-start'&&!S.running){window.__log&&window.__log('recover','error burst reset');goStart()}}catch(e){}}};
+  addEventListener('error',burst);addEventListener('unhandledrejection',burst);
+}
 /* ===== v35 안정성: 오류기록 · 화면유지 · 카메라복구 · 오조작 방지 · 모델 사전받기 ===== */
 {
-  const VER='v35';let nlog=0;const seen={};
+  const VER='v43';let nlog=0;const seen={};
   window.__log=(k,m)=>{try{const key=k+m;if(seen[key]||nlog>=12)return;seen[key]=1;nlog++;
     const body=JSON.stringify({v:VER,k,m:String(m).slice(0,280),at:new Date().toISOString(),ua:navigator.userAgent,vp:innerWidth+'x'+innerHeight});
     if(navigator.sendBeacon)navigator.sendBeacon('/api/log',new Blob([body],{type:'application/json'}));else fetch('/api/log',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}};
