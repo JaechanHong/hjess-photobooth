@@ -461,6 +461,17 @@ body::before{display:none!important}
 .card.on,.fcard.on,.flt.on{border-color:var(--bur)!important}
 input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14)!important}
 .mock{border-radius:calc(var(--u)*18)!important}
+/* v38: 선택 미리보기 */
+.layPrev{position:sticky;top:0;z-index:5;background:#fff;padding:calc(var(--u)*8) 0 calc(var(--u)*10);border-bottom:1px solid #eee}
+.layPrev .lab span{font-weight:500;opacity:.6}
+.lpBox{display:flex;justify-content:center;align-items:center;height:27vh;background:#fff}
+.lpBox canvas{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 calc(var(--u)*2) calc(var(--u)*4) rgba(0,0,0,.14),0 calc(var(--u)*12) calc(var(--u)*28) rgba(40,34,28,.2)}
+@media (orientation:landscape) and (min-width:900px){
+  #s-layout .pickwrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.8fr)!important}
+  #s-layout .layPrev{grid-column:3;grid-row:1;order:3;border-bottom:0;padding-top:0}
+  #s-layout .lpBox{height:calc(100vh - var(--u)*300)}
+  #s-layout #layouts.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -503,6 +514,7 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
   <div class="steps" data-step="1"></div>
   <div><h2 class="title">오늘의 판을 골라주세요</h2><div class="lead" id="layoutLead"></div></div>
   <div class="pickwrap">
+    <div id="layPrev" class="layPrev"><div class="lab">미리보기 <span id="layPrevNm"></span></div><div class="lpBox"><canvas id="layPrevC"></canvas></div></div>
     <div class="lcol"><div><div class="lab">레이아웃</div><div id="layouts" class="cards"></div></div>
     <div style="margin-top:calc(var(--u)*22)"><div class="lab">몇 명이 찍나요? <span>인원에 맞는 포즈를 컷마다 알려드려요</span></div><div id="people" class="stk"></div></div></div>
     <div class="frameSec"><div class="lab">프레임 디자인</div><div id="themes" class="fcards"></div></div>
@@ -1069,6 +1081,33 @@ function themeButtons(boxId,cur,onPick,L){
       b.onclick=()=>onPick(t.id);gr.appendChild(b)});
     g.appendChild(gr);tw.appendChild(g)});
 }
+
+/* v38: 레이아웃·프레임 고를 때 실시간 미리보기 */
+let _sampleShots=null;
+function sampleShots(){
+  if(_sampleShots)return _sampleShots;
+  const sk=[['#9ec5ee','#f6dcc8'],['#f4c9b6','#ffe9c7'],['#b9d8c9','#e8f1d4'],['#c9b9ea','#f3d9ec'],['#a9d3e8','#fdf0d0'],['#efb8b0','#f9e3c2']];
+  _sampleShots=sk.map((c,i)=>{const w=640,h=480,k=document.createElement('canvas');k.width=w;k.height=h;const x=k.getContext('2d');
+    const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
+    x.fillStyle='rgba(255,255,255,.55)';x.beginPath();x.arc(w*(.2+.12*i%0.6),h*.28,46,0,7);x.fill();
+    x.fillStyle='rgba(90,110,100,.35)';x.beginPath();x.moveTo(0,h);x.lineTo(0,h*.72);x.quadraticCurveTo(w*.3,h*.55,w*.55,h*.75);x.quadraticCurveTo(w*.8,h*.6,w,h*.74);x.lineTo(w,h);x.fill();
+    x.fillStyle='rgba(60,48,48,.78)';x.beginPath();x.arc(w*.5,h*.46,62,0,7);x.fill();
+    x.beginPath();x.ellipse(w*.5,h*1.02,150,150,0,Math.PI,0);x.fill();
+    return k});
+  return _sampleShots;
+}
+let _lpRaf=0;
+function renderLayPrev(){
+  cancelAnimationFrame(_lpRaf);_lpRaf=requestAnimationFrame(()=>{
+    const cv=$('layPrevC');if(!cv)return;
+    const L=layoutOf(S.layout),t=themeOf(S.theme);
+    const sv={shots:S.shots,bg:S.bgOut,wp:S.warpOut,ret:S.ret,sk:S.sticker};
+    S.shots=sampleShots();S.bgOut={};S.warpOut={};S.ret=null;
+    let c;try{c=compose0(L,t,'orig',Array.from({length:L.n},(_,i)=>i),Math.min(.5,520/Math.max(L.w,L.h)),false)}finally{S.shots=sv.shots;S.bgOut=sv.bg;S.warpOut=sv.wp;S.ret=sv.ret}
+    cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);
+    const nm=$('layPrevNm');if(nm)nm.textContent='· '+L.name+' · '+t.name;
+  });
+}
 function renderLayout(){
   renderPeople();
   const lw=$('layouts');lw.innerHTML='';
@@ -1079,6 +1118,7 @@ function renderLayout(){
   const L=layoutOf(S.layout);
   $('layoutLead').textContent='총 '+TOTAL[L.n]+'장을 찍고, 그중 마음에 드는 '+L.n+'컷을 고르게 돼요.';
   $('shootSub').textContent=TOTAL[L.n]+'장 · 컷당 '+S.secs+'초';
+  renderLayPrev();
 }
 $('startBtn').onclick=async()=>{
   if(!S.stream){const ok=await startCamera();if(!ok){renderOps();$('ops').classList.add('on');return}}
