@@ -466,10 +466,10 @@ input[type=text],select,.msg,.note,#qrBox,#opsBox{border-radius:calc(var(--u)*14
 .layPrev .lab span{font-weight:500;opacity:.6}
 .lpBox{display:flex;justify-content:center;align-items:center;height:27vh;background:#fff}
 .lpBox canvas{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 calc(var(--u)*2) calc(var(--u)*4) rgba(0,0,0,.14),0 calc(var(--u)*12) calc(var(--u)*28) rgba(40,34,28,.2)}
-@media (orientation:landscape) and (min-width:900px){
-  #s-layout .pickwrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.8fr)!important}
+@media (orientation:landscape) and (min-width:640px){
+  #s-layout .pickwrap{display:grid;gap:calc(var(--u)*40);align-items:start;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.8fr)!important}
   #s-layout .layPrev{grid-column:3;grid-row:1;order:3;border-bottom:0;padding-top:0}
-  #s-layout .lpBox{height:calc(100vh - var(--u)*300)}
+  #s-layout .lpBox{height:max(120px,calc(100vh - var(--u)*300))}
   #s-layout #layouts.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* v40 카메라 연결 상태 */
